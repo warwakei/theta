@@ -8,7 +8,7 @@ Theta boots into GNOME on Wayland and offers a choice of GNOME or KDE Plasma dur
 
 ## Desktop
 
-GNOME includes Nautilus and Theta Terminal, a C++ terminal built with VTE. Press Ctrl+Alt+T to open it. Toggle effects switches off blur and animations together. Plasma uses Dolphin and SDDM.
+GNOME includes Nautilus and Theta Terminal, a C++ terminal built with VTE. Press Ctrl+Alt+T to open it. Theta Visual Effects lets you keep the animations while limiting blur to GNOME Shell. Plasma uses Dolphin and SDDM.
 
 ## Development
 

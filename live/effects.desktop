@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Theta · Toggle effects
-Exec=theta-effects
+Name=Theta · Visual Effects
+Exec=theta-effects choose
+Keywords=Animations;Motion;Blur;Performance;
 Icon=preferences-desktop-theme
 Categories=System;
 Terminal=false

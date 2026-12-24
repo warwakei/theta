@@ -12,7 +12,9 @@ sha256sum /build/mk/Theta.iso
 
 Boot the ISO with a disposable blank virtual drive. Live uses GDM autologin and the upstream Void live account with passwordless sudo. Treat the live environment as temporary. The installer targets a whole internal disk of at least 24 GiB. It excludes mounted, USB and removable drives. It requires internet, confirmation by device name and a user password. It does not support dual boot, encryption or Secure Boot. Do not select any drive holding important data. Installation is not transactional.
 
-GNOME uses Nautilus, Ctrl+Alt+T for Theta Terminal, Kitty as an alternative and a Toggle effects launcher for motion and blur. Ctrl+Shift+C/V copies and pastes in the terminal. Ctrl+=, Ctrl+- and Ctrl+0 adjust font scale. Plasma uses SDDM and Dolphin.
+GNOME uses Nautilus, Ctrl+Alt+T for Theta Terminal and Kitty as an alternative. Ctrl+Shift+C/V copies and pastes in the terminal. Ctrl+=, Ctrl+- and Ctrl+0 adjust font scale. Plasma uses SDDM and Dolphin.
+
+Open **Theta · Visual Effects** or run `theta-effects choose`. The available profiles are `full` (motion and blur), `balanced` (motion and Shell blur only), `motion` (animations without blur) and `minimal` (both off). Pass a profile name to apply it directly. Run `theta-effects status` to see the current profile. With no arguments the command still toggles between minimal and full.
 
 The target is a clean XBPS install. The live autologin, installer and passwordless sudo are not copied. The installer enables Void nonfree, checks Intel microcode and AMD firmware and compares NVIDIA PCI IDs with the current and 580 NVIDIA driver tables. Unknown cards keep the open drivers. NVIDIA DKMS depends on current kernel compatibility. Google Chrome stable is extracted at install time from the official amd64 deb after checking the checksum in Google's HTTPS package index. It is not managed by XBPS and will need separate updates.
 

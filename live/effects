@@ -1,13 +1,80 @@
 #!/bin/sh
-set -e
-if [ "$(gsettings get org.gnome.desktop.interface enable-animations)" = true ]; then
-    gnome-extensions disable blur-my-shell@aunetx
-    gnome-extensions disable motion@theta.local
-    gsettings set org.gnome.desktop.interface enable-animations false
-    notify-send Theta "Reduced motion · Blur off"
+set -eu
+blur=blur-my-shell@aunetx
+motion=motion@theta.local
+schema=org.gnome.shell.extensions.blur-my-shell.applications
+schemas=/usr/share/gnome-shell/extensions/$blur/schemas
+interface=org.gnome.desktop.interface
+
+current_profile() {
+    enabled=$(gnome-extensions list --enabled)
+    has_blur=false
+    has_motion=false
+    if printf '%s\n' "$enabled" | grep -Fxq "$blur"; then has_blur=true; fi
+    if printf '%s\n' "$enabled" | grep -Fxq "$motion"; then has_motion=true; fi
+    if [ "$(gsettings get "$interface" enable-animations)" = false ]; then
+        if "$has_blur" || "$has_motion"; then echo custom; return; fi
+        echo minimal
+    elif ! "$has_motion"; then
+        echo custom
+    elif ! "$has_blur"; then
+        echo motion
+    elif [ "$(gsettings --schemadir "$schemas" get "$schema" blur)" = true ]; then
+        echo full
+    else
+        echo balanced
+    fi
+}
+
+profile=${1:-toggle}
+case "$profile" in
+    choose)
+        current=$(current_profile)
+        set --
+        for item in full balanced motion minimal; do
+            case "$item" in
+                full) label="Window animations and blur across the desktop" ;;
+                balanced) label="Window animations and GNOME Shell blur only" ;;
+                motion) label="Window animations without blur" ;;
+                minimal) label="No animations or blur" ;;
+            esac
+            if [ "$item" = "$current" ]; then
+                set -- "$item" "$label" "$@"
+            else
+                set -- "$@" "$item" "$label"
+            fi
+        done
+        if [ "$current" = custom ]; then set -- custom "Keep my current settings" "$@"; fi
+        profile=$(zenity --list --title="Theta · Visual effects" --width=610 --height=445 \
+            --text="Current profile · $current" \
+            --column=Profile --column="Motion and blur" --print-column=1 --ok-label=Apply "$@") || exit 0
+        [ "$profile" != "$current" ] || exit 0
+        [ -n "$profile" ] || exit 0 ;;
+    status) current_profile; exit 0 ;;
+    toggle)
+        if [ "$(gsettings get "$interface" enable-animations)" = true ]; then
+            profile=minimal
+        else
+            profile=full
+        fi ;;
+esac
+case "$profile" in
+    full|balanced)
+        app_blur=false
+        if [ "$profile" = full ]; then app_blur=true; fi
+        gsettings --schemadir "$schemas" set "$schema" blur "$app_blur"
+        gnome-extensions enable "$blur" ;;
+    motion|minimal)
+        if gnome-extensions info "$blur" >/dev/null 2>&1; then
+            gnome-extensions disable "$blur"
+        fi ;;
+    *) echo "Unknown effects profile: $profile" >&2; exit 2 ;;
+esac
+if [ "$profile" = minimal ]; then
+    gsettings set "$interface" enable-animations false
+    gnome-extensions disable "$motion"
 else
-    gsettings set org.gnome.desktop.interface enable-animations true
-    gnome-extensions enable blur-my-shell@aunetx
-    gnome-extensions enable motion@theta.local
-    notify-send Theta "Motion and blur on"
+    gsettings set "$interface" enable-animations true
+    gnome-extensions enable "$motion"
 fi
+notify-send Theta "Visual effects · $profile"
