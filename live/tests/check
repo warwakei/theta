@@ -60,3 +60,4 @@ curl() { return 1; }
 export -f curl
 device b 0x10de 0x2684
 expect offline mesa-vulkan-nouveau
+bash tests/installer

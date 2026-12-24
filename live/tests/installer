@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export XDG_RUNTIME_DIR="$work"
+sed 's|^cd /usr/local/share/theta$|cd "$XDG_RUNTIME_DIR"|' installer > "$work/frontend"
+
+# Only shell builtins and the stubs below can run in the test subshell.
+flock() { return 0; }
+getent() { return 1; }
+lsblk() { echo 'Test disk 32G'; }
+curl() { [[ $scenario != offline ]]; }
+zenity() {
+    case "$*" in
+        *--radiolist*) echo "$desktop" ;;
+        *--list*) echo /dev/vda ;;
+        *--entry-text*) echo tester ;;
+        *--password*Repeat*)
+            if [[ $scenario == mismatch ]]; then echo different; else echo sample123; fi ;;
+        *--password*) echo sample123 ;;
+        *--entry*)
+            case $scenario in
+                cancel) return 1 ;;
+                wrong-drive) echo 'ERASE /dev/vdb' ;;
+                *) echo 'ERASE /dev/vda' ;;
+            esac ;;
+        *--progress*) while read -r line; do :; done ;;
+        *--info*) echo success >> "$work/events" ;;
+        *--error*) echo error >> "$work/events" ;;
+        *) return 2 ;;
+    esac
+}
+sudo() {
+    [[ $1 == -n && $2 == ./backend ]] || return 2
+    case $3 in
+        list)
+            if [[ $scenario != no-disks ]]; then
+                printf '%s\n' /dev/vda 32G TestDisk ABC
+            fi ;;
+        identify) echo fixture-id ;;
+        install)
+            echo "install $4 $5 $6 $7" >> "$work/events"
+            local secret
+            IFS= read -r secret || return 2
+            [[ $# == 7 && $secret == sample123 && $scenario != failure ]] ;;
+        *) return 2 ;;
+    esac
+}
+check() {
+    local scenario=$1 desktop=$2 expected=$3 status=$4 result
+    : > "$work/events"
+    set +e
+    (PATH="$work"; source "$work/frontend")
+    result=$?
+    set -e
+    if [[ $result != "$status" || $(<"$work/events") != "$expected" ]]; then
+        printf 'FAIL %s %s (status %s)\n%s\n' "$scenario" "$desktop" "$result" "$(<"$work/events")" >&2
+        exit 1
+    fi
+    echo "PASS installer $scenario $desktop"
+}
+check cancel GNOME '' 1
+check wrong-drive Plasma '' 1
+check mismatch GNOME error 1
+check offline Plasma error 1
+check no-disks GNOME error 1
+check failure Plasma $'install /dev/vda fixture-id Plasma tester\nerror' 1
+for environment in GNOME Plasma; do
+    check confirmed "$environment" "install /dev/vda fixture-id $environment tester"$'\nsuccess' 0
+done
