@@ -2,7 +2,7 @@
 [ ! -e "$HOME/.config/theta-wallpaper-set" ] || exit 0
 for attempt in 1 2 3 4 5; do
     sleep 2
-    if plasma-apply-wallpaperimage /usr/share/backgrounds/theta.svg; then
+    if plasma-apply-wallpaperimage /usr/share/wallpapers/Midnight-Flow.png; then
         touch "$HOME/.config/theta-wallpaper-set"
         exit 0
     fi

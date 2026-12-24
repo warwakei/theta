@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>Theta — Emerald Tide</name>
+    <filename>/usr/share/wallpapers/Emerald-Tide.png</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Theta — Ember Silk</name>
+    <filename>/usr/share/wallpapers/Ember-Silk.png</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Theta — Polar Mist</name>
+    <filename>/usr/share/wallpapers/Polar-Mist.png</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Theta — Iris Drift</name>
+    <filename>/usr/share/wallpapers/Iris-Drift.png</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Theta — Graphite</name>
+    <filename>/usr/share/wallpapers/Graphite.png</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Theta — Midnight Flow</name>
+    <filename>/usr/share/wallpapers/Midnight-Flow.png</filename>
+    <options>zoom</options>
+  </wallpaper>
+</wallpapers>

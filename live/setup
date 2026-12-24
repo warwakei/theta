@@ -4,7 +4,10 @@ root=$1
 de=$2
 src=$(cd "$(dirname "$0")" && pwd)
 cd "$src"
-install -Dm644 theta.svg "$root/usr/share/backgrounds/theta.svg"
+install -Dm644 -t "$root/usr/share/wallpapers" wallpapers/*.png
+if [[ $de == GNOME ]]; then
+    install -Dm644 theta-waves.xml "$root/usr/share/gnome-background-properties/theta-waves.xml"
+fi
 install -Dm755 theta-terminal "$root/usr/local/bin/theta-terminal"
 install -Dm644 theta-terminal.desktop "$root/usr/share/applications/theta-terminal.desktop"
 mkdir -p "$root/etc/xdg/autostart" "$root/etc/pipewire/pipewire.conf.d"

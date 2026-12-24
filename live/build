@@ -8,7 +8,9 @@ mk=${1:?Pass path to void-mklive checkout}
 [[ $(git -C "$mk" rev-parse HEAD) == 92e580a90a5e806649f95b772650f03a598c9f35 ]]
 mkdir -p "$mk/theta-assets"
 dest=$(realpath "$mk/theta-assets")
-cp packages defaults theta.svg setup extension.js metadata.json *.desktop dock compact.css fonts.conf effects plasma-wall installer backend hardware chrome post "$dest/"
+cp packages defaults theta-waves.xml setup extension.js metadata.json *.desktop dock compact.css fonts.conf effects plasma-wall installer backend hardware chrome post "$dest/"
+mkdir -p "$dest/wallpapers"
+cp wallpapers/*.png "$dest/wallpapers/"
 g++ -std=c++20 -Wall -Wextra -O2 terminal.cpp -o "$dest/theta-terminal" $(pkg-config --cflags --libs vte-2.91)
 cd "$dest"
 if [ ! -f blur.zip ]; then

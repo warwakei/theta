@@ -1,10 +1,10 @@
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/theta.svg'
-picture-uri-dark='file:///usr/share/backgrounds/theta.svg'
+picture-uri='file:///usr/share/wallpapers/Midnight-Flow.png'
+picture-uri-dark='file:///usr/share/wallpapers/Midnight-Flow.png'
 picture-options='zoom'
 
 [org/gnome/desktop/screensaver]
-picture-uri='file:///usr/share/backgrounds/theta.svg'
+picture-uri='file:///usr/share/wallpapers/Midnight-Flow.png'
 
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
