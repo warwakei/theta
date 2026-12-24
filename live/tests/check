@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for file in build setup post installer backend hardware chrome dock effects plasma-wall tests/check; do
+for file in build setup post installer backend software user-apps hardware chrome dock effects plasma-wall tests/check; do
     bash -n "$file"
 done
 
@@ -80,3 +80,16 @@ export -f gsettings gnome-extensions
 echo 'PASS fixed compact dock'
 [[ $(bash dock smart GNOME) == $'intellihide=true\nautohide=true\ndock-fixed=false\ndash-max-icon-size=48\ncustom-theme-shrink=false' ]]
 echo 'PASS adaptive dock'
+
+. ./software
+plan_software ''
+[[ ${#packages[@]} == 0 && ${#system_apps[@]} == 0 && ${#user_apps[@]} == 0 ]]
+echo 'PASS empty software selection'
+plan_software rust,java21,java8,java17,java26,happ,clang,gcc,llvm,anaconda,python3,python313,discord,ayugram,wine,chrome,firefox,brave
+[[ ${system_apps[*]} == 'java26 happ chrome' && ${user_apps[*]} == 'anaconda python313 discord ayugram brave' ]]
+[[ ${packages[*]} == *'openjdk21 openjdk8 openjdk17'* ]]
+echo 'PASS software plan'
+for invalid in 'gcc,-x' 'chrome,unknown' 'java26,,wine' 'firefox;id'; do
+    if plan_software "$invalid"; then exit 1; fi
+done
+echo 'PASS invalid software selection'

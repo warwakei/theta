@@ -8,6 +8,7 @@ sed 's|^cd /usr/local/share/theta$|cd "$XDG_RUNTIME_DIR"|' installer > "$work/fr
 
 # Only shell builtins and the stubs below can run in the test subshell.
 ./hardware() { echo "Test hardware"; }
+grep() { return 1; }
 flock() { return 0; }
 getent() { return 1; }
 lsblk() { echo 'Test disk 32G'; }
@@ -15,6 +16,12 @@ curl() { [[ $scenario != offline ]]; }
 zenity() {
     case "$*" in
         *--radiolist*) echo "$desktop" ;;
+        *--checklist*)
+            case $scenario in
+                skip) echo "" ;;
+                cancel-apps) return 1 ;;
+                *) echo chrome,java21 ;;
+            esac ;;
         *--list*) echo /dev/vda ;;
         *--entry-text*) echo tester ;;
         *--password*Repeat*)
@@ -44,7 +51,7 @@ sudo() {
             echo "install $4 $5 $6 $7" >> "$work/events"
             local secret
             IFS= read -r secret || return 2
-            [[ $# == 7 && $secret == sample123 && $scenario != failure ]] ;;
+            [[ $# == 8 && ( $8 == chrome,java21 || ( $scenario == skip && -z $8 ) ) && $secret == sample123 && $scenario != failure ]] ;;
         *) return 2 ;;
     esac
 }
@@ -70,3 +77,5 @@ check failure Plasma $'install /dev/vda fixture-id Plasma tester\nerror' 1
 for environment in GNOME Plasma; do
     check confirmed "$environment" "install /dev/vda fixture-id $environment tester"$'\nsuccess' 0
 done
+check cancel-apps Plasma '' 1
+check skip GNOME $'install /dev/vda fixture-id GNOME tester\nsuccess' 0

@@ -1,0 +1,65 @@
+#!/bin/bash
+# Shared strict allowlist. No user-supplied strings become package names.
+plan_software() {
+    packages=()
+    system_apps=()
+    user_apps=()
+    local id
+    [[ -z $1 || $1 =~ ^[a-z0-9]+(,[a-z0-9]+)*$ ]] || return 1
+    IFS=, read -ra choices <<< "$1"
+    for id in "${choices[@]}"; do
+        case "$id" in
+            rust) packages+=(rust cargo) ;;
+            java8|java17|java21) packages+=("openjdk${id#java}") ;;
+            clang|gcc|llvm|firefox|wine) packages+=("$id") ;;
+            python3) packages+=(python3 python3-pip) ;;
+            python313) packages+=(uv); user_apps+=("$id") ;;
+            anaconda) packages+=(bzip2); user_apps+=("$id") ;;
+            brave|discord|ayugram) packages+=(flatpak); user_apps+=("$id") ;;
+            happ) packages+=(libX11 libxkbcommon-x11 openssl); system_apps+=("$id") ;;
+            java26|chrome) system_apps+=("$id") ;;
+            *) return 1 ;;
+        esac
+    done
+    if (( ${#user_apps[@]} )); then packages+=(zenity); fi
+}
+
+fetch_verified() {
+    curl -fsSL --proto '=https' --retry 2 --connect-timeout 20 "$1" -o "$3"
+    printf '%s  %s\n' "$2" "$3" | sha256sum -c -
+}
+
+# Each system app runs as a separate process, after the bootloader is ready.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
+set -euo pipefail
+root=$1
+tmp=$(mktemp -d "$root/var/tmp/theta.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+case $2 in
+    chrome) ./chrome "$root" ;;
+    java26)
+        fetch_verified https://github.com/adoptium/temurin26-binaries/releases/download/jdk-26.0.2.1%2B1/OpenJDK26U-jdk_x64_linux_hotspot_26.0.2.1_1.tar.gz \
+            451c12e68747bcfa2fb5a2c16b00483fedb9fa6d77bc962d30957f76ac17044d "$tmp/jdk.tar.gz"
+        mkdir "$tmp/jdk"
+        tar --no-same-owner -xzf "$tmp/jdk.tar.gz" --strip-components=1 -C "$tmp/jdk"
+        mkdir -p "$root/opt" "$root/usr/local/bin"
+        mv "$tmp/jdk" "$root/opt/temurin-26"
+        chroot "$root" /opt/temurin-26/bin/javac -version
+        for cmd in java javac jar; do
+            ln -s "/opt/temurin-26/bin/$cmd" "$root/usr/local/bin/${cmd}26"
+            if ! chroot "$root" /bin/sh -c "command -v $cmd" >/dev/null; then
+                ln -s "/opt/temurin-26/bin/$cmd" "$root/usr/local/bin/$cmd"
+            fi
+        done ;;
+    happ)
+        fetch_verified https://github.com/Happ-proxy/happ-desktop/releases/download/4.8.17/Happ.linux.x64.pkg.tar.zst \
+            368182f972e385f37627a16c1259be747d8bd23896eb37b88a564c537eb0fcf1 "$tmp/happ.pkg"
+        tar --zstd --no-same-owner -xf "$tmp/happ.pkg" -C "$root" opt/happ usr/share/applications/Happ.desktop \
+            usr/share/icons/hicolor/256x256/apps/happ.png usr/share/mime/packages/happ-mime.xml
+        mkdir -p "$root/etc/sv/happd" "$root/usr/local/bin"
+        ln -s /opt/happ/bin/Happ "$root/usr/local/bin/happ"
+        printf '#!/bin/sh\nexec /opt/happ/bin/happd\n' > "$root/etc/sv/happd/run"
+        chmod 755 "$root/etc/sv/happd/run"
+        ln -s /etc/sv/happd "$root/etc/runit/runsvdir/default/happd" ;;
+    *) exit 2 ;;
+esac

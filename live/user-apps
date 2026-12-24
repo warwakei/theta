@@ -1,0 +1,52 @@
+#!/bin/bash
+set -euo pipefail
+. /usr/local/share/theta/software
+state="$HOME/.local/state/theta-apps"
+mkdir -p "$state"
+exec 9>"$state/lock"
+flock -n 9 || exit 0
+tmp=$(mktemp -d "$state/work.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+
+install_one() {
+    case $1 in
+        brave|discord|ayugram)
+            flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+            case $1 in
+                brave) flatpak --user install -y --noninteractive flathub com.brave.Browser ;;
+                discord) flatpak --user install -y --noninteractive flathub com.discordapp.Discord ;;
+                ayugram)
+                    fetch_verified https://github.com/0FL01/AyuGramDesktop-flatpak/releases/download/flatpak-v7.2.9-20261006062442/ayugram-desktop-7.2.9.flatpak \
+                        49541e93ff128067e794a5a2640e34bdc3afd9cf0fb24e430595c391b49a379b "$tmp/ayu.flatpak"
+                    flatpak --user install -y --noninteractive --bundle "$tmp/ayu.flatpak" ;;
+            esac ;;
+        python313) uv python install 3.13; uv python update-shell ;;
+        anaconda)
+            fetch_verified https://repo.anaconda.com/archive/Anaconda3-2026.07-1-Linux-x86_64.sh \
+                9f49042048e9a8220c1cddf9192054290724052d3b2a86f938f9f5edd911db8f "$tmp/anaconda.sh"
+            bash "$tmp/anaconda.sh" -b -p "$HOME/anaconda3"
+            "$HOME/anaconda3/bin/conda" init bash ;;
+        *) return 2 ;;
+    esac
+}
+
+failed=()
+while IFS= read -r app; do
+    [[ $app =~ ^[a-z0-9]+$ && ! -f $state/$app.done ]] || continue
+    notify-send "Theta" "Installing $app…" || true
+    set +e
+    ( set -e; install_one "$app" ) </dev/null >>"$state/install.log" 2>&1
+    result=$?
+    set -e
+    if (( result == 0 )); then
+        touch "$state/$app.done"
+    else
+        failed+=("$app")
+    fi
+done < /etc/theta-user-apps
+if (( ${#failed[@]} )); then
+    zenity --warning --no-markup --text="Could not install: ${failed[*]}. Retry with theta-user-apps or sign in again. Log: $state/install.log"
+    exit 1
+fi
+rm -f "$HOME/.config/autostart/theta-apps.desktop"
+notify-send Theta "Selected software installed" || true

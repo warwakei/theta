@@ -25,12 +25,14 @@ case ${1:-} in
         done < <(lsblk -dnpo NAME)
         exit 0 ;;
     identify) identify "$2"; exit ;;
-    install) [[ $# == 5 ]] || exit 1 ;;
+    install) [[ $# == 6 ]] || exit 1 ;;
     *) exit 2 ;;
 esac
 disk=$2; identity=$3; de=$4; name=$5
 [[ $identity =~ ^[0-9a-f]{64}$ && $name =~ ^[a-z][a-z0-9_]{0,30}$ ]]
 [[ $de == GNOME || $de == Plasma ]]
+. ./software
+plan_software "$6" || exit 2
 IFS= read -r password
 (( ${#password} >= 8 ))
 exec </dev/null
@@ -44,7 +46,7 @@ xbps-install -Sy
 ./hardware > /run/theta-hardware
 mapfile -t drivers < <(sort -u /run/theta-hardware)
 printf 'Selected drivers: %s\n' "${drivers[*]}"
-common=(base-system void-repo-nonfree linux-firmware sof-firmware NetworkManager wpa_supplicant dbus elogind polkit bluez
+common=("${packages[@]}" base-system void-repo-nonfree linux-firmware sof-firmware NetworkManager wpa_supplicant dbus elogind polkit bluez
     mesa-dri pipewire alsa-pipewire wireplumber xorg-minimal xorg-server-xwayland kitty vte3 gtk+3
     sudo bash curl binutils xz unzip libnotify xdg-utils xdg-user-dirs nss libcups libXScrnSaver
     vulkan-loader liberation-fonts-ttf noto-fonts-ttf dejavu-fonts-ttf grub grub-x86_64-efi efibootmgr)
@@ -126,8 +128,14 @@ for svc in dbus NetworkManager polkitd bluetoothd "$dm"; do
     [[ -x $target/etc/sv/$svc/run ]]
     ln -sfn "/etc/sv/$svc" "$target/etc/runit/runsvdir/default/$svc"
 done
-progress 79 "Installing Google Chrome"
-./chrome "$target"
+if (( ${#user_apps[@]} )); then
+    install -Dm644 software "$target/usr/local/share/theta/software"
+    install -Dm755 user-apps "$target/usr/local/bin/theta-user-apps"
+    printf '%s\n' "${user_apps[@]}" > "$target/etc/theta-user-apps"
+    install -d "$target/home/$name/.config/autostart"
+    printf '[Desktop Entry]\nType=Application\nName=Theta Software\nExec=theta-user-apps\n' > "$target/home/$name/.config/autostart/theta-apps.desktop"
+    chroot "$target" chown -R "$name" "/home/$name/.config/autostart"
+fi
 progress 89 "Generating initramfs and configuring GRUB"
 chroot "$target" xbps-reconfigure -fa
 if [[ -d /sys/firmware/efi ]]; then
@@ -137,6 +145,10 @@ else
 fi
 chroot "$target" grub-mkconfig -o /boot/grub/grub.cfg
 grep -q 'vmlinuz' "$target/boot/grub/grub.cfg"
+for app in "${system_apps[@]}"; do
+    progress 95 "Installing $app"
+    bash software "$target" "$app" || echo "OPTIONAL_FAILED $app" >&2
+done
 sync
 cleanup
 trap - EXIT
