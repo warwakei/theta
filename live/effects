@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+if [ "$(gsettings get org.gnome.desktop.interface enable-animations)" = true ]; then
+    gnome-extensions disable blur-my-shell@aunetx
+    gnome-extensions disable motion@theta.local
+    gsettings set org.gnome.desktop.interface enable-animations false
+    notify-send Theta "Reduced motion · Blur off"
+else
+    gsettings set org.gnome.desktop.interface enable-animations true
+    gnome-extensions enable blur-my-shell@aunetx
+    gnome-extensions enable motion@theta.local
+    notify-send Theta "Motion and blur on"
+fi

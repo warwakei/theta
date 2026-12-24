@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+# Get the stable amd64 build straight from Google. No Debian package manager or maintainer scripts.
+root=${1:?target root}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+url=https://dl.google.com/linux/chrome/deb
+curl -fsSL --retry 3 "$url/dists/stable/main/binary-amd64/Packages" -o index
+read -r file hash < <(awk 'BEGIN {RS=""; FS="\n"} /^Package: google-chrome-stable\n/ {
+    for (i=1;i<=NF;i++) {
+        if ($i ~ /^Filename: /) f=substr($i,11)
+        if ($i ~ /^SHA256: /) h=substr($i,9)
+    }
+    print f,h; exit
+}' index)
+[[ $file == pool/main/g/google-chrome-stable/*_amd64.deb && $hash =~ ^[a-f0-9]{64}$ ]]
+curl -fsSL --retry 3 "$url/$file" -o chrome.deb
+echo "$hash  chrome.deb" | sha256sum -c
+data=$(ar t chrome.deb | grep '^data.tar\.')
+ar p chrome.deb "$data" > "$data"
+tar -xf "$data" -C "$root" ./opt/google/chrome ./usr/share/applications/google-chrome.desktop
+ln -sf /opt/google/chrome/google-chrome "$root/usr/bin/google-chrome"
+ln -sf /opt/google/chrome/google-chrome "$root/usr/bin/google-chrome-stable"
+for size in 16 24 32 48 64 128 256; do
+    icon=$root/opt/google/chrome/product_logo_$size.png
+    if [[ -f $icon ]]; then
+        install -Dm644 "$icon" "$root/usr/share/icons/hicolor/${size}x$size/apps/google-chrome.png"
+    fi
+done
+chroot "$root" /usr/bin/google-chrome --version

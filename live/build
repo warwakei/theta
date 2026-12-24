@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+# Run as root inside a dedicated Void x86_64 glibc build VM.
+project=$(cd "$(dirname "$0")" && pwd)
+cd "$project"
+[[ $(id -u) == 0 && $(xbps-uhelper arch) == x86_64 ]]
+mk=${1:?Pass path to void-mklive checkout}
+[[ $(git -C "$mk" rev-parse HEAD) == 92e580a90a5e806649f95b772650f03a598c9f35 ]]
+mkdir -p "$mk/theta-assets"
+dest=$(realpath "$mk/theta-assets")
+cp packages defaults theta.svg setup extension.js metadata.json *.desktop effects plasma-wall installer backend hardware chrome post "$dest/"
+g++ -std=c++20 -Wall -Wextra -O2 terminal.cpp -o "$dest/theta-terminal" $(pkg-config --cflags --libs vte-2.91)
+cd "$dest"
+if [ ! -f blur.zip ]; then
+    curl -fsSL 'https://extensions.gnome.org/download-extension/blur-my-shell@aunetx.shell-extension.zip?version_tag=80151' -o blur.zip
+fi
+echo '7e4a3474bc8a4771abab1c13c2e1c6db6e73ece532ee00714042f39ec94bde4e  blur.zip' | sha256sum -c
+chmod +x post setup installer backend hardware chrome effects
+cd "$mk"
+./mklive.sh -a x86_64 -s zstd -i gzip -T 'Theta Live' -o Theta.iso \
+    -S 'dbus gdm NetworkManager polkitd bluetoothd' -p "$(cat "$dest/packages")" -x "$dest/post"

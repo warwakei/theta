@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Theta
+Exec=theta-install
+Icon=system-software-install
+Categories=System;
+Terminal=false

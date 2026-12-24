@@ -1,0 +1,23 @@
+name: Theta Live checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check shell scripts and GPU decisions
+        run: bash live/tests/check
+      - name: Check GNOME extension syntax
+        run: |
+          node --input-type=module --check < live/extension.js
+          node -e "JSON.parse(require('fs').readFileSync('live/metadata.json'))"
+      - name: Compile Theta Terminal
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libvte-2.91-dev
+          g++ -std=c++20 -Wall -Wextra live/terminal.cpp -o "$RUNNER_TEMP/theta-terminal" $(pkg-config --cflags --libs vte-2.91)

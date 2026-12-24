@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+root=$1
+src=$(cd "$(dirname "$0")" && pwd)
+cd "$src"
+./setup "$root" GNOME
+install -Dm755 installer "$root/usr/local/bin/theta-install"
+mkdir -p "$root/usr/local/share/theta" "$root/etc/xdg/autostart"
+cp -a . "$root/usr/local/share/theta/"
+chmod -R go-w "$root/usr/local/share/theta"
+printf 'Theta Live • GNOME Wayland    Run theta-install from the desktop.\n' > "$root/etc/issue"
+install -Dm644 install.desktop "$root/usr/share/applications/theta-install.desktop"
+cp install.desktop "$root/etc/xdg/autostart/theta-install.desktop"
+echo 'X-GNOME-Autostart-Delay=3' >> "$root/etc/xdg/autostart/theta-install.desktop"
+sed -i 's/^PRETTY_NAME=.*/PRETTY_NAME="Theta Live (Void Linux)"/' "$root/usr/lib/os-release"

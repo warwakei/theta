@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+# Print one package per line. Only use NVIDIA branches listing every detected GPU.
+sys=${1:-/sys/bus/pci/devices}
+if grep -qw GenuineIntel /proc/cpuinfo; then echo intel-ucode; fi
+echo linux-firmware-amd
+declare -a nvidia_ids=()
+for device in "$sys"/*; do
+    [[ -r $device/class ]] || continue
+    [[ $(<"$device/class") == 0x03* ]] || continue
+    case $(<"$device/vendor") in
+        0x1002) echo mesa-vulkan-radeon; echo mesa-vaapi ;;
+        0x8086) echo mesa-vulkan-intel; echo intel-video-accel ;;
+        0x10de)
+            id=$(<"$device/device")
+            nvidia_ids+=("${id:2}")
+            ;;
+    esac
+done
+if (( ${#nvidia_ids[@]} )); then
+    for branch in nvidia nvidia580; do
+        version=$(xbps-query -R -p pkgver "$branch" 2>/dev/null) || continue
+        version=${version#*-}
+        version=${version%_*}
+        [[ $version =~ ^[0-9.]+$ ]] || continue
+        page=$(curl --max-time 25 -fsSL "https://download.nvidia.com/XFree86/Linux-x86_64/$version/README/supportedchips.html") || continue
+        supported=${page%%Below are the legacy GPUs*}
+        [[ $supported != "$page" ]] || continue
+        for id in "${nvidia_ids[@]}"; do
+            [[ $supported == *"id=\"devid${id^^}\""* ]] || continue 2
+        done
+        printf '%s\n' linux-headers "$branch"
+        exit 0
+    done
+    echo 'No confirmed NVIDIA match. Using Nouveau.' >&2
+    echo mesa-vulkan-nouveau
+fi

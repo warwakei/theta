@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for file in build setup post installer backend hardware chrome effects plasma-wall tests/check; do
+    bash -n "$file"
+done
+
+fixture=$(mktemp -d)
+trap 'rm -rf -- "$fixture"' EXIT
+
+# Local stand-ins exercise the real branch-selection logic without a GPU.
+xbps-query() {
+    case "$4" in
+        nvidia) echo nvidia-620.85.02_1 ;;
+        nvidia580) echo nvidia580-580.196.11_1 ;;
+        *) return 1 ;;
+    esac
+}
+curl() {
+    case "$*" in
+        *620.85.02*) echo '<tr id="devid2684">' ;;
+        *580.196.11*) echo '<tr id="devid2684"><tr id="devid1B80">' ;;
+        *) return 1 ;;
+    esac
+    echo 'Below are the legacy GPUs <tr id="devidFFFF">'
+}
+export -f xbps-query curl
+
+device() {
+    mkdir -p "$fixture/$1"
+    echo "$2" > "$fixture/$1/vendor"
+    echo "$3" > "$fixture/$1/device"
+    echo "${4:-0x030000}" > "$fixture/$1/class"
+}
+expect() {
+    local actual
+    actual=$(bash hardware "$fixture")
+    actual=$(sed '/^intel-ucode$/d; /^linux-firmware-amd$/d' <<< "$actual" | sort)
+    if [[ $actual != "$2" ]]; then
+        printf 'FAIL %s\nExpected %s\nGot %s\n' "$1" "$2" "$actual" >&2
+        exit 1
+    fi
+    echo "PASS $1"
+}
+
+expect empty ''
+device a 0x10de 0x2684 0x040300
+expect audio-only ''
+device a 0x8086 0x1234
+expect intel $'intel-video-accel\nmesa-vulkan-intel'
+device a 0x1002 0x1234
+expect amd $'mesa-vaapi\nmesa-vulkan-radeon'
+device a 0x10de 0x2684
+expect current $'linux-headers\nnvidia'
+device b 0x10de 0x1b80
+expect mixed-generations $'linux-headers\nnvidia580'
+device b 0x10de 0xffff
+expect unsupported mesa-vulkan-nouveau
+curl() { return 1; }
+export -f curl
+device b 0x10de 0x2684
+expect offline mesa-vulkan-nouveau

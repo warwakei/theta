@@ -1,0 +1,140 @@
+#!/bin/bash
+set -euo pipefail
+export LC_ALL=C
+cd /usr/local/share/theta
+eligible() {
+    local disk=$1 tree
+    [[ $disk =~ ^/dev/(sd[a-z]+|vd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)$ && -b $disk ]] || return 1
+    [[ $(lsblk -dnro TYPE "$disk") == disk && $(lsblk -dnro RM "$disk") == 0 &&
+       $(lsblk -dnro RO "$disk") == 0 && $(lsblk -dnro TRAN "$disk") != usb ]] || return 1
+    (( $(blockdev --getsize64 "$disk") >= 24*1024*1024*1024 )) || return 1
+    tree=$(lsblk -nrpo TYPE,MOUNTPOINTS "$disk") || return 1
+    [[ -n $tree ]] && ! grep -Evq '^(disk|part)[[:space:]]*$' <<< "$tree"
+}
+identify() {
+    eligible "$1" || return 1
+    lsblk -bnrpo NAME,TYPE,SIZE,MAJ:MIN,SERIAL,WWN,UUID,PARTUUID "$1" | sha256sum | cut -d' ' -f1
+}
+case ${1:-} in
+    list)
+        while read -r dev; do
+            eligible "$dev" || continue
+            model=$(lsblk -dn -o MODEL "$dev")
+            serial=$(lsblk -dn -o SERIAL "$dev")
+            printf '%s\n' "$dev" "$(lsblk -dn -o SIZE "$dev")" "${model:-Unknown}" "${serial:-Unknown}"
+        done < <(lsblk -dnpo NAME)
+        exit 0 ;;
+    identify) identify "$2"; exit ;;
+    install) [[ $# == 5 ]] || exit 1 ;;
+    *) exit 2 ;;
+esac
+disk=$2; identity=$3; de=$4; name=$5
+[[ $identity =~ ^[0-9a-f]{64}$ && $name =~ ^[a-z][a-z0-9_]{0,30}$ ]]
+[[ $de == GNOME || $de == Plasma ]]
+IFS= read -r password
+(( ${#password} >= 8 ))
+exec </dev/null
+exec 9>/run/theta-install.lock
+flock -n 9
+progress(){ printf '%s\n# %s\n' "$1" "$2" >&3; }
+exec 3>&1 1>&2
+progress 3 "Checking hardware and repositories"
+xbps-install -Sy
+./hardware > /run/theta-hardware
+mapfile -t drivers < <(sort -u /run/theta-hardware)
+common=(base-system void-repo-nonfree linux-firmware sof-firmware NetworkManager dbus elogind polkit bluez
+    mesa-dri pipewire alsa-pipewire wireplumber xorg-minimal xorg-server-xwayland kitty vte3 gtk+3
+    sudo bash curl binutils xz unzip libnotify xdg-utils xdg-user-dirs nss libcups libXScrnSaver
+    vulkan-loader liberation-fonts-ttf noto-fonts-ttf dejavu-fonts-ttf grub grub-x86_64-efi efibootmgr)
+if [[ $de == GNOME ]]; then
+    desktop=(gnome-core gnome-text-editor gnome-disk-utility gnome-tweaks xdg-desktop-portal-gnome)
+    dm=gdm
+else
+    desktop=(kde-plasma dolphin sddm)
+    dm=sddm
+fi
+repos=(-R https://repo-default.voidlinux.org/current -R https://repo-default.voidlinux.org/current/nonfree)
+target=$(mktemp -d /tmp/theta.XXXXXXXX)
+cleanup(){
+    if mountpoint -q "$target"; then umount -R "$target"; fi
+    rmdir "$target"
+}
+trap cleanup EXIT
+prepare(){
+    mkdir -p "$target/var/db/xbps"
+    cp -a /var/db/xbps/keys "$target/var/db/xbps/"
+}
+check=$(mktemp -d /run/theta-check.XXXXXXXX)
+trap 'umount "$check" 2>/dev/null || true; rmdir "$check"; cleanup' EXIT
+# XBPS checks free space even in dry-run mode. Only repository metadata is written here.
+mount -t tmpfs -o size=24G,nosuid,nodev tmpfs "$check"
+mkdir -p "$check/var/db/xbps"
+cp -a /var/db/xbps/keys "$check/var/db/xbps/"
+xbps-install -r "$check" "${repos[@]}" -Sy
+xbps-install -r "$check" "${repos[@]}" -ny "${common[@]}" "${desktop[@]}" "${drivers[@]}"
+umount "$check"
+rmdir "$check"
+trap cleanup EXIT
+[[ $(identify "$disk") == "$identity" ]]
+progress 9 "Partitioning $disk"
+sgdisk --zap-all "$disk"
+sgdisk -n 1:0:+2M -t 1:ef02 -n 2:0:+600M -t 2:ef00 -n 3:0:0 -t 3:8300 "$disk"
+partprobe "$disk"
+udevadm settle
+prefix=$disk
+if [[ $disk == *[0-9] ]]; then prefix+=p; fi
+esp=${prefix}2; root=${prefix}3
+for dev in "$esp" "$root"; do
+    [[ $(lsblk -dnro PKNAME "$dev") == "${disk##*/}" && -z $(lsblk -dnro MOUNTPOINTS "$dev") ]]
+done
+mkfs.vfat -F32 "$esp"
+mkfs.ext4 -F -L Theta "$root"
+mount "$root" "$target"
+mkdir -p "$target/boot/efi"
+mount "$esp" "$target/boot/efi"
+prepare
+progress 15 "Downloading Void, $de and drivers. This may take a while."
+for dir in dev proc sys; do
+    mkdir -p "$target/$dir"
+    mount --rbind "/$dir" "$target/$dir"
+    mount --make-rslave "$target/$dir"
+done
+XBPS_ARCH=x86_64 xbps-install -r "$target" "${repos[@]}" -Sy "${common[@]}" "${desktop[@]}" "${drivers[@]}"
+progress 68 "Configuring $de and hardware"
+rm -f "$target/etc/resolv.conf"
+cp -L /etc/resolv.conf "$target/etc/resolv.conf"
+printf 'UUID=%s / ext4 defaults 0 1\nUUID=%s /boot/efi vfat umask=0077 0 2\n' \
+    "$(blkid -s UUID -o value "$root")" "$(blkid -s UUID -o value "$esp")" > "$target/etc/fstab"
+echo theta > "$target/etc/hostname"
+sed 's/^PRETTY_NAME=.*/PRETTY_NAME="Theta (Void Linux)"/' "$target/usr/lib/os-release" > "$target/etc/theta-release"
+ln -sf theta-release "$target/etc/os-release"
+echo 'GRUB_DISTRIBUTOR="Theta"' >> "$target/etc/default/grub"
+echo 'LANG=en_US.UTF-8' > "$target/etc/locale.conf"
+sed -i 's/^#\(en_US.UTF-8 UTF-8\|ru_RU.UTF-8 UTF-8\)/\1/' "$target/etc/default/libc-locales"
+chroot "$target" xbps-reconfigure -f glibc-locales
+./setup "$target" "$de"
+chroot "$target" useradd -m -G wheel,audio,video -s /bin/bash "$name"
+printf '%s:%s\n' "$name" "$password" | chroot "$target" chpasswd
+unset password
+chroot "$target" passwd -l root
+echo '%wheel ALL=(ALL:ALL) ALL' > "$target/etc/sudoers.d/theta"
+chmod 440 "$target/etc/sudoers.d/theta"
+for svc in dbus NetworkManager polkitd bluetoothd "$dm"; do
+    [[ -x $target/etc/sv/$svc/run ]]
+    ln -sfn "/etc/sv/$svc" "$target/etc/runit/runsvdir/default/$svc"
+done
+progress 79 "Installing Google Chrome"
+./chrome "$target"
+progress 89 "Generating initramfs and configuring GRUB"
+chroot "$target" xbps-reconfigure -fa
+if [[ -d /sys/firmware/efi ]]; then
+    chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Theta --removable --no-nvram
+else
+    chroot "$target" grub-install --target=i386-pc "$disk"
+fi
+chroot "$target" grub-mkconfig -o /boot/grub/grub.cfg
+grep -q 'vmlinuz' "$target/boot/grub/grub.cfg"
+sync
+cleanup
+trap - EXIT
+progress 100 "Theta installed"

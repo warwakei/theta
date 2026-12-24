@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Theta Terminal
+Exec=theta-terminal
+Icon=utilities-terminal
+Categories=System;TerminalEmulator;
+Terminal=false

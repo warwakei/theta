@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+root=$1
+de=$2
+src=$(cd "$(dirname "$0")" && pwd)
+cd "$src"
+install -Dm644 theta.svg "$root/usr/share/backgrounds/theta.svg"
+install -Dm755 theta-terminal "$root/usr/local/bin/theta-terminal"
+install -Dm644 theta-terminal.desktop "$root/usr/share/applications/theta-terminal.desktop"
+mkdir -p "$root/etc/xdg/autostart" "$root/etc/pipewire/pipewire.conf.d"
+ln -sf /usr/share/applications/pipewire.desktop "$root/etc/xdg/autostart/pipewire.desktop"
+ln -sf /usr/share/examples/wireplumber/10-wireplumber.conf "$root/etc/pipewire/pipewire.conf.d/"
+ln -sf /usr/share/examples/pipewire/20-pipewire-pulse.conf "$root/etc/pipewire/pipewire.conf.d/"
+if [[ $de == Plasma ]]; then
+    mkdir -p "$root/etc/skel/.config"
+    printf '[General]\nTerminalApplication=theta-terminal\nTerminalService=theta-terminal.desktop\n' > "$root/etc/skel/.config/kdeglobals"
+    install -Dm755 plasma-wall "$root/usr/local/bin/theta-plasma-wall"
+    printf '[Desktop Entry]\nType=Application\nName=Theta Wallpaper\nOnlyShowIn=KDE;\nExec=theta-plasma-wall\n' > "$root/etc/xdg/autostart/theta-plasma-wall.desktop"
+    exit 0
+fi
+ext=$root/usr/share/gnome-shell/extensions
+mkdir -p "$ext/motion@theta.local" "$ext/blur-my-shell@aunetx"
+cp extension.js metadata.json "$ext/motion@theta.local/"
+unzip -oq blur.zip -d "$ext/blur-my-shell@aunetx"
+chmod -R a+rX "$ext/blur-my-shell@aunetx"
+chroot "$root" glib-compile-schemas /usr/share/gnome-shell/extensions/blur-my-shell@aunetx/schemas
+install -Dm644 defaults "$root/etc/dconf/db/local.d/00-theta"
+mkdir -p "$root/etc/dconf/profile"
+printf 'user-db:user\nsystem-db:local\n' > "$root/etc/dconf/profile/user"
+chroot "$root" dconf update
+install -Dm755 effects "$root/usr/local/bin/theta-effects"
+install -Dm644 effects.desktop "$root/usr/share/applications/theta-effects.desktop"
+mkdir -p "$root/etc/skel/.config"
+echo yes > "$root/etc/skel/.config/gnome-initial-setup-done"

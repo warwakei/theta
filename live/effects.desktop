@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Theta · Toggle effects
+Exec=theta-effects
+Icon=preferences-desktop-theme
+Categories=System;
+Terminal=false
