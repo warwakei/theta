@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+state=$(mktemp -d)
+trap 'rm -rf -- "$state"' EXIT
+
+# The subprocesses share only a temporary profile. Never change host settings.
+mkdir "$state/bin"
+grep_path=$(type -P grep)
+grep() { "$grep_path" "$@"; }
+gsettings() {
+    if [[ $1 == --schemadir ]]; then shift 2; fi
+    case "$1" in
+        get) echo "$(<"$state/$3")" ;;
+        set) echo "$4" > "$state/$3"; echo "$3=$4" >> "$state/log" ;;
+        *) return 2 ;;
+    esac
+}
+gnome-extensions() {
+    case "$1" in
+        list)
+            for id in blur-my-shell@aunetx motion@theta.local; do
+                if [[ -f $state/$id && $(<"$state/$id") == enable ]]; then echo "$id"; fi
+            done ;;
+        info) return 0 ;;
+        enable|disable) echo "$1" > "$state/$2"; echo "$1 $2" >> "$state/log" ;;
+        *) return 2 ;;
+    esac
+}
+notify-send() { :; }
+zenity() {
+    while [[ $# -gt 0 && $1 != --ok-label=Apply ]]; do shift; done
+    echo "$2" > "$state/first"
+    if [[ $pick == cancel ]]; then return 1; fi
+    echo "$pick"
+}
+run() ( PATH="$state/bin"; source ./effects )
+expect() {
+    local actual
+    actual=$(run status)
+    [[ $actual == "$1" ]] || { echo "Expected $1, got $actual" >&2; exit 1; }
+    echo "PASS effects $actual"
+}
+for mode in full balanced motion minimal; do
+    run "$mode"
+    expect "$mode"
+    : > "$state/log"
+    pick=cancel run choose
+    [[ ! -s $state/log && $(<"$state/first") == "$mode" ]]
+done
+run
+expect full
+run
+expect minimal
+echo true > "$state/enable-animations"
+expect custom
+: > "$state/log"
+pick=custom run choose
+[[ ! -s $state/log && $(<"$state/first") == custom ]]
+pick=balanced run choose
+expect balanced
