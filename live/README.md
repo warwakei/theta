@@ -14,6 +14,8 @@ Boot the ISO with a disposable blank virtual drive. Live uses GDM autologin and 
 
 GNOME uses Nautilus, Ctrl+Alt+T for Theta Terminal and Kitty as an alternative. Ctrl+Shift+C/V copies and pastes in the terminal. Ctrl+=, Ctrl+- and Ctrl+0 adjust font scale. Plasma uses SDDM and Dolphin.
 
+Click the magnifier or press Ctrl+Shift+F to search up to 10,000 lines of terminal history. Search ignores case and treats punctuation literally. Enter moves to the next match, Shift+Enter moves back and Esc returns to the shell. Reopening search selects the last query.
+
 Open **Theta · Visual Effects** or run `theta-effects choose`. The available profiles are `full` (motion and blur), `balanced` (motion and Shell blur only), `motion` (animations without blur) and `minimal` (both off). Pass a profile name to apply it directly. Run `theta-effects status` to see the current profile. With no arguments the command still toggles between minimal and full.
 
 The target is a clean XBPS install. The live autologin, installer and passwordless sudo are not copied. The installer enables Void nonfree, checks Intel microcode and AMD firmware and compares NVIDIA PCI IDs with the current and 580 NVIDIA driver tables. Unknown cards keep the open drivers. NVIDIA DKMS depends on current kernel compatibility. Google Chrome stable is extracted at install time from the official amd64 deb after checking the checksum in Google's HTTPS package index. It is not managed by XBPS and will need separate updates.
