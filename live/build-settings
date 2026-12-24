@@ -12,7 +12,7 @@ cd gnome-control-center-48.3
 cp "$src/theta-panel.inc" panels/system/
 sed -i '54,120c\#include "theta-panel.inc"' panels/system/cc-system-panel.c
 sed -i 's/show_software_updates_group (self)/TRUE/' panels/system/cc-system-panel.c
-sed -i 's/translatable="yes">S_oftware Updates/>Обновление Theta/;s/adw-external-link-symbolic/go-next-symbolic/' panels/system/cc-system-panel.ui
+sed -i 's/translatable="yes">S_oftware Updates/>Theta Software Update/;s/adw-external-link-symbolic/go-next-symbolic/' panels/system/cc-system-panel.ui
 meson setup out --prefix=/usr -Dsnap=false -Dtests=false
 ninja -C out -j3 shell/gnome-control-center
 install -Dm755 out/shell/gnome-control-center "$out/theta-settings"

@@ -116,7 +116,7 @@ sed 's|^dir=/etc/theta$|dir=$XDG_RUNTIME_DIR|' theta-update > "$fixture/check-up
     zenity() { echo "$*"; if [[ $1 == --question ]]; then return 1; fi; }
     flock() { return 0; }
     export -f curl zenity flock
-    [[ $(bash "$fixture/check-update" check) == *'Вышло обновление Theta 1.4.2. Вы хотите обновиться?'* ]]
+    [[ $(bash "$fixture/check-update" check) == *'Theta 1.4.2 is available. Would you like to update now?'* ]]
     echo 1.4.3 > "$fixture/offered"
     [[ $(bash "$fixture/check-update" check 2>/dev/null) != *--question* ]]
     echo 'PASS signed update prompt and invalid signature'

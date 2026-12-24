@@ -18,10 +18,10 @@ cc_system_page_open_software_update (CcSystemPanel *self)
   GtkWidget *icon = gtk_image_new_from_icon_name ("software-update-available-symbolic");
   GtkWidget *title = gtk_label_new ("Theta Linux");
   GtkWidget *status = gtk_label_new (g_file_test ("/etc/theta/channel", G_FILE_TEST_IS_REGULAR)
-      ? "Стабильный канал · x86_64" : "Предварительная сборка · Канал пока не подключён");
-  GtkWidget *check = gtk_button_new_with_label ("Проверить обновления");
+      ? "Stable channel · x86_64" : "Preview build · Update channel not connected");
+  GtkWidget *check = gtk_button_new_with_label ("Check for Updates");
   g_autoptr(GSettings) prefs = g_settings_new ("org.theta.updates");
-  adw_dialog_set_title (dialog, "Обновление системы");
+  adw_dialog_set_title (dialog, "Software Update");
   adw_dialog_set_content_width (dialog, 510);
   adw_toolbar_view_add_top_bar (ADW_TOOLBAR_VIEW (view), adw_header_bar_new ());
   gtk_widget_set_margin_start (box, 24);
@@ -37,8 +37,8 @@ cc_system_page_open_software_update (CcSystemPanel *self)
   gtk_widget_add_css_class (check, "suggested-action");
   gtk_widget_add_css_class (check, "pill");
   g_signal_connect (check, "clicked", G_CALLBACK (theta_check), NULL);
-  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (toggle), "Автоматические обновления");
-  adw_action_row_set_subtitle (ADW_ACTION_ROW (toggle), "Ежедневная проверка. Установка только с вашего согласия.");
+  adw_preferences_row_set_title (ADW_PREFERENCES_ROW (toggle), "Automatic Updates");
+  adw_action_row_set_subtitle (ADW_ACTION_ROW (toggle), "Check daily and ask before installing updates.");
   g_settings_bind (prefs, "automatic", toggle, "active", G_SETTINGS_BIND_DEFAULT);
   adw_preferences_group_add (ADW_PREFERENCES_GROUP (group), toggle);
   gtk_box_append (GTK_BOX (box), icon);
