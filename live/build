@@ -8,14 +8,23 @@ mk=${1:?Pass path to void-mklive checkout}
 [[ $(git -C "$mk" rev-parse HEAD) == 92e580a90a5e806649f95b772650f03a598c9f35 ]]
 mkdir -p "$mk/theta-assets"
 dest=$(realpath "$mk/theta-assets")
-cp packages defaults theta.svg setup extension.js metadata.json *.desktop effects plasma-wall installer backend hardware chrome post "$dest/"
+cp packages defaults theta.svg setup extension.js metadata.json *.desktop dock compact.css fonts.conf effects plasma-wall installer backend hardware chrome post "$dest/"
 g++ -std=c++20 -Wall -Wextra -O2 terminal.cpp -o "$dest/theta-terminal" $(pkg-config --cflags --libs vte-2.91)
 cd "$dest"
 if [ ! -f blur.zip ]; then
     curl -fsSL 'https://extensions.gnome.org/download-extension/blur-my-shell@aunetx.shell-extension.zip?version_tag=80151' -o blur.zip
 fi
 echo '7e4a3474bc8a4771abab1c13c2e1c6db6e73ece532ee00714042f39ec94bde4e  blur.zip' | sha256sum -c
-chmod +x post setup installer backend hardware chrome effects
+curl -fsSL 'https://extensions.gnome.org/download-extension/dash-to-dock@micxgx.gmail.com.shell-extension.zip?version_tag=79422' -o dock.zip
+fonts=https://raw.githubusercontent.com/google/fonts/main/ofl/josefinsans
+curl -fsSL "$fonts/JosefinSans%5Bwght%5D.ttf" -o JosefinSans.ttf
+curl -fsSL "$fonts/OFL.txt" -o Josefin-OFL.txt
+sha256sum -c <<'HASHES'
+570c4f6ffffee71c13c6f97bc3beddf0f0edc3d0cef01dbc79473ffa3b2c92fb  dock.zip
+9255abdb5f393bc51e101abbd07a716a977fd3e15472b1b84b260f426a342bfd  JosefinSans.ttf
+aee5a4081e8a52f80428b30f178b719d115f18dad3e1fa15a986163e1078a85b  Josefin-OFL.txt
+HASHES
+chmod +x dock post setup installer backend hardware chrome effects
 cd "$mk"
 ./mklive.sh -a x86_64 -s zstd -i gzip -T 'Theta Live' -o Theta.iso \
     -S 'dbus gdm NetworkManager polkitd bluetoothd' -p "$(cat "$dest/packages")" -x "$dest/post"

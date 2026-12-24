@@ -1,0 +1,36 @@
+#!/bin/bash
+set -eu
+uuid=dash-to-dock@micxgx.gmail.com
+schema=org.gnome.shell.extensions.dash-to-dock
+settings(){ gsettings --schemadir "/usr/share/gnome-shell/extensions/$uuid/schemas" "$1" "$schema" "${@:2}"; }
+mode=${1:-choose}
+if [[ $mode == choose ]]; then
+    always=Always; smart="Dodge windows"; small=Compact; large=Standard
+    case ${LANGUAGE:-${LANG:-}} in
+        ru*) always=Всегда; smart="Скрывать под окнами"; small=Компактный; large=Стандартный ;;
+    esac
+    visibility="$always|$smart"
+    style="Theta · $small|GNOME · $large"
+    if [[ $(settings get dock-fixed) == false ]]; then visibility="$smart|$always"; fi
+    if (( $(settings get dash-max-icon-size) > 36 )); then style="GNOME · $large|Theta · $small"; fi
+    answer=$(zenity --forms --title="Theta · Dock" --width=420 --text="Dock" \
+        --add-combo="Visibility / Видимость" --combo-values="$visibility" \
+        --add-combo="Style / Стиль" --combo-values="$style" --separator=';')
+    IFS=';' read -r option preset <<< "$answer"
+    mode=always
+    [[ ${option:-${visibility%%|*}} == "$always" ]] || mode=smart
+    set -- "$mode" "${preset:-${style%%|*}}"
+fi
+case $mode in
+    always) fixed=true; hide=false ;;
+    smart) fixed=false; hide=true ;;
+    *) exit 2 ;;
+esac
+gnome-extensions enable "$uuid"
+settings set intellihide "$hide"
+settings set autohide "$hide"
+settings set dock-fixed "$fixed"
+case ${2:-} in
+    Theta*) settings set dash-max-icon-size 36; settings set custom-theme-shrink true ;;
+    GNOME*) settings set dash-max-icon-size 48; settings set custom-theme-shrink false ;;
+esac

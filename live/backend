@@ -40,14 +40,16 @@ progress(){ printf '%s\n# %s\n' "$1" "$2" >&3; }
 exec 3>&1 1>&2
 progress 3 "Checking hardware and repositories"
 xbps-install -Sy
+./hardware --report
 ./hardware > /run/theta-hardware
 mapfile -t drivers < <(sort -u /run/theta-hardware)
-common=(base-system void-repo-nonfree linux-firmware sof-firmware NetworkManager dbus elogind polkit bluez
+printf 'Selected drivers: %s\n' "${drivers[*]}"
+common=(base-system void-repo-nonfree linux-firmware sof-firmware NetworkManager wpa_supplicant dbus elogind polkit bluez
     mesa-dri pipewire alsa-pipewire wireplumber xorg-minimal xorg-server-xwayland kitty vte3 gtk+3
     sudo bash curl binutils xz unzip libnotify xdg-utils xdg-user-dirs nss libcups libXScrnSaver
     vulkan-loader liberation-fonts-ttf noto-fonts-ttf dejavu-fonts-ttf grub grub-x86_64-efi efibootmgr)
 if [[ $de == GNOME ]]; then
-    desktop=(gnome-core gnome-text-editor gnome-disk-utility gnome-tweaks xdg-desktop-portal-gnome)
+    desktop=(gnome-core zenity gnome-text-editor gnome-disk-utility gnome-tweaks xdg-desktop-portal-gnome)
     dm=gdm
 else
     desktop=(kde-plasma dolphin sddm)
@@ -119,6 +121,7 @@ unset password
 chroot "$target" passwd -l root
 echo '%wheel ALL=(ALL:ALL) ALL' > "$target/etc/sudoers.d/theta"
 chmod 440 "$target/etc/sudoers.d/theta"
+install -Dm644 /run/theta-hardware "$target/var/log/theta-drivers.list"
 for svc in dbus NetworkManager polkitd bluetoothd "$dm"; do
     [[ -x $target/etc/sv/$svc/run ]]
     ln -sfn "/etc/sv/$svc" "$target/etc/runit/runsvdir/default/$svc"

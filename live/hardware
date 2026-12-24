@@ -1,13 +1,51 @@
 #!/bin/bash
 set -euo pipefail
 # Print one package per line. Only use NVIDIA branches listing every detected GPU.
+if [[ ${1:-} == --report ]]; then
+    dmi=/sys/class/dmi/id
+    cpu=$(awk -F ': ' '/^model name/{print $2; exit}' /proc/cpuinfo)
+    board=$(cat "$dmi/board_name" 2>/dev/null || cat "$dmi/product_name" 2>/dev/null || echo unknown)
+    printf 'CPU   %s\nBoard   %s\n' "${cpu:-unknown}" "$board"
+    lspci -nnk | awk '
+        /^[^[:space:]]/ { show = /\[(02..|03..|0401|0403|0480)\]/; if (show) print substr($0,9) }
+        show && /Kernel driver in use/ {print "    " $NF}'
+    if [[ -r /proc/asound/cards ]]; then awk '/^[ ]*[0-9]+ / {print "ALSA   " $0}' /proc/asound/cards; fi
+    nmcli -t -f DEVICE,TYPE,STATE device status | grep -v ':loopback:' || true
+    exit 0
+fi
 sys=${1:-/sys/bus/pci/devices}
+base=${sys%/bus/pci/devices}
+if [[ -d $base/firmware/efi && -d $base/firmware/efi/esrt ]]; then echo fwupd; fi
+for iface in "$base"/class/net/*; do
+    if [[ -d $iface/wireless || -d $iface/phy80211 ]]; then
+        printf '%s\n' wireless-regdb iw wpa_supplicant
+        break
+    fi
+done
+if [[ -d $base/class/sound/card0 ]]; then echo alsa-ucm-conf; fi
 if grep -qw GenuineIntel /proc/cpuinfo; then echo intel-ucode; fi
 echo linux-firmware-amd
 declare -a nvidia_ids=()
 for device in "$sys"/*; do
     [[ -r $device/class ]] || continue
-    [[ $(<"$device/class") == 0x03* ]] || continue
+    case $(<"$device/class") in
+        0x0401*|0x0403*|0x0480*)
+            echo alsa-ucm-conf
+            if [[ $(<"$device/vendor") == 0x8086 ]]; then echo sof-firmware; fi
+            continue ;;
+        0x02*)
+            echo linux-firmware-network
+            case $(<"$device/vendor") in
+                0x14e4) echo linux-firmware-broadcom ;;
+                0x8086) echo linux-firmware-intel ;;
+            esac
+            if [[ $(<"$device/class") == 0x0280* ]]; then
+                printf '%s\n' wireless-regdb iw wpa_supplicant
+            fi
+            continue ;;
+        0x03*) ;;
+        *) continue ;;
+    esac
     case $(<"$device/vendor") in
         0x1002) echo mesa-vulkan-radeon; echo mesa-vaapi ;;
         0x8086) echo mesa-vulkan-intel; echo intel-video-accel ;;

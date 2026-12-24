@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for file in build setup post installer backend hardware chrome effects plasma-wall tests/check; do
+for file in build setup post installer backend hardware chrome dock effects plasma-wall tests/check; do
     bash -n "$file"
 done
 
@@ -45,7 +45,13 @@ expect() {
 
 expect empty ''
 device a 0x10de 0x2684 0x040300
-expect audio-only ''
+expect audio-only alsa-ucm-conf
+device a 0x8086 0x2668 0x040300
+expect intel-sound $'alsa-ucm-conf\nsof-firmware'
+device a 0x14e4 0x1234 0x028000
+expect broadcom $'iw\nlinux-firmware-broadcom\nlinux-firmware-network\nwireless-regdb\nwpa_supplicant'
+device a 0x8086 0x100e 0x020000
+expect ethernet $'linux-firmware-intel\nlinux-firmware-network'
 device a 0x8086 0x1234
 expect intel $'intel-video-accel\nmesa-vulkan-intel'
 device a 0x1002 0x1234
@@ -62,3 +68,15 @@ device b 0x10de 0x2684
 expect offline mesa-vulkan-nouveau
 bash tests/installer
 bash tests/effects
+
+# Isolate Dock actions from the developer's desktop.
+gsettings() {
+    [[ $1 == --schemadir && $3 == set && $4 == org.gnome.shell.extensions.dash-to-dock ]]
+    echo "$5=$6"
+}
+gnome-extensions() { [[ $* == 'enable dash-to-dock@micxgx.gmail.com' ]]; }
+export -f gsettings gnome-extensions
+[[ $(bash dock always Theta) == $'intellihide=false\nautohide=false\ndock-fixed=true\ndash-max-icon-size=36\ncustom-theme-shrink=true' ]]
+echo 'PASS fixed compact dock'
+[[ $(bash dock smart GNOME) == $'intellihide=true\nautohide=true\ndock-fixed=false\ndash-max-icon-size=48\ncustom-theme-shrink=false' ]]
+echo 'PASS adaptive dock'

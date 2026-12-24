@@ -11,6 +11,16 @@ mkdir -p "$root/etc/xdg/autostart" "$root/etc/pipewire/pipewire.conf.d"
 ln -sf /usr/share/applications/pipewire.desktop "$root/etc/xdg/autostart/pipewire.desktop"
 ln -sf /usr/share/examples/wireplumber/10-wireplumber.conf "$root/etc/pipewire/pipewire.conf.d/"
 ln -sf /usr/share/examples/pipewire/20-pipewire-pulse.conf "$root/etc/pipewire/pipewire.conf.d/"
+mkdir -p "$root/etc/alsa/conf.d"
+for file in 50-pipewire.conf 99-pipewire-default.conf; do
+    [[ -f $root/usr/share/alsa/alsa.conf.d/$file ]]
+    ln -sf "/usr/share/alsa/alsa.conf.d/$file" "$root/etc/alsa/conf.d/$file"
+done
+for service in dhcpcd wpa_supplicant iwd; do
+    link="$root/etc/runit/runsvdir/default/$service"
+    if [[ -L $link ]]; then unlink "$link"; fi
+done
+ln -sfn /etc/sv/NetworkManager "$root/etc/runit/runsvdir/default/NetworkManager"
 if [[ $de == Plasma ]]; then
     mkdir -p "$root/etc/skel/.config"
     printf '[General]\nTerminalApplication=theta-terminal\nTerminalService=theta-terminal.desktop\n' > "$root/etc/skel/.config/kdeglobals"
@@ -19,6 +29,18 @@ if [[ $de == Plasma ]]; then
     exit 0
 fi
 ext=$root/usr/share/gnome-shell/extensions
+dock=dash-to-dock@micxgx.gmail.com
+unzip -oq dock.zip -d "$ext/$dock"
+chmod -R a+rX "$ext/$dock"
+chroot "$root" glib-compile-schemas "/usr/share/gnome-shell/extensions/$dock/schemas"
+install -Dm755 dock "$root/usr/local/bin/theta-dock"
+install -Dm644 dock.desktop "$root/usr/share/applications/theta-dock.desktop"
+install -Dm644 JosefinSans.ttf "$root/usr/share/fonts/theta/JosefinSans.ttf"
+install -Dm644 Josefin-OFL.txt "$root/usr/share/licenses/josefin-sans/OFL.txt"
+install -Dm644 fonts.conf "$root/etc/fonts/conf.d/60-theta.conf"
+for gtk in gtk-3.0 gtk-4.0; do
+    install -Dm644 compact.css "$root/etc/skel/.config/$gtk/gtk.css"
+done
 mkdir -p "$ext/motion@theta.local" "$ext/blur-my-shell@aunetx"
 cp extension.js metadata.json "$ext/motion@theta.local/"
 unzip -oq blur.zip -d "$ext/blur-my-shell@aunetx"

@@ -24,8 +24,11 @@ again=$(zenity --password --title="Theta · Repeat password")
 [[ $password == "$again" && ${#password} -ge 8 ]] || err "Passwords must match and contain at least 8 characters."
 unset again
 curl -fsSI --max-time 15 https://repo-default.voidlinux.org/current/x86_64-repodata >/dev/null || err "Connect to the internet before installing."
-confirm=$(zenity --entry --title="Erase $disk?" --width=550 --no-markup --text="Install Theta · $de as $name on $disk
+confirm=$(zenity --entry --title="Erase $disk?" --width=720 --no-markup --text="Install Theta · $de as $name on $disk
 $(lsblk -dn -o MODEL,SERIAL,SIZE "$disk")
+
+$(./hardware --report)
+NetworkManager · PipeWire + WirePlumber · Automatic GPU selection
 
 Everything on this disk will be permanently erased.
 Type ERASE $disk to confirm." --ok-label="Erase and install")

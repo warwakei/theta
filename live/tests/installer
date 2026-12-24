@@ -7,6 +7,7 @@ export XDG_RUNTIME_DIR="$work"
 sed 's|^cd /usr/local/share/theta$|cd "$XDG_RUNTIME_DIR"|' installer > "$work/frontend"
 
 # Only shell builtins and the stubs below can run in the test subshell.
+./hardware() { echo "Test hardware"; }
 flock() { return 0; }
 getent() { return 1; }
 lsblk() { echo 'Test disk 32G'; }

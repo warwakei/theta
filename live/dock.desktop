@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Theta · Dock
+Name[ru]=Theta · Док
+Exec=theta-dock
+Icon=preferences-desktop-display
+Categories=Settings;DesktopSettings;
+Keywords=Dock;Visibility;Panel;
+OnlyShowIn=GNOME;
