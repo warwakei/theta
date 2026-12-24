@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+out=$(realpath "$1")
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+cd "$tmp"
+curl -fsSL https://download.gnome.org/sources/gnome-control-center/48/gnome-control-center-48.3.tar.xz -o cc.tar.xz
+echo 'c0698245a6420badd077c16ffb218860e457cd7300612718eabf9aba47222bae  cc.tar.xz' | sha256sum -c
+tar xf cc.tar.xz
+cd gnome-control-center-48.3
+cp "$src/theta-panel.inc" panels/system/
+sed -i '54,120c\#include "theta-panel.inc"' panels/system/cc-system-panel.c
+sed -i 's/show_software_updates_group (self)/TRUE/' panels/system/cc-system-panel.c
+sed -i 's/translatable="yes">S_oftware Updates/>Обновление Theta/;s/adw-external-link-symbolic/go-next-symbolic/' panels/system/cc-system-panel.ui
+meson setup out --prefix=/usr -Dsnap=false -Dtests=false
+ninja -C out -j3 shell/gnome-control-center
+install -Dm755 out/shell/gnome-control-center "$out/theta-settings"

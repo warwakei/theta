@@ -3,6 +3,9 @@ set -euo pipefail
 root=$1
 src=$(cd "$(dirname "$0")" && pwd)
 cd "$src"
+install -Dm755 live-network "$root/usr/local/sbin/theta-live-network"
+mkdir -p "$root/etc/runit/core-services"
+printf '%s\n' '/usr/local/sbin/theta-live-network >/run/theta-network.log 2>&1 || :' > "$root/etc/runit/core-services/98-theta-network.sh"
 ./setup "$root" GNOME
 install -Dm755 installer "$root/usr/local/bin/theta-install"
 mkdir -p "$root/usr/local/share/theta" "$root/etc/xdg/autostart"

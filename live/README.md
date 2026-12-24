@@ -4,6 +4,7 @@ Build on a dedicated Void Linux glibc VM as root. Use at least 24 GiB free disk 
 
 ```sh
 xbps-install -Sy git bash gcc pkg-config vte3-devel gtk+3-devel curl unzip dosfstools e2fsprogs util-linux mtools
+xbps-install -y patch meson ninja gcc pkg-config glib-devel gsettings-desktop-schemas-devel gettext gtk-update-icon-cache setxkbmap wayland-devel ModemManager-devel accountsservice-devel alsa-plugins colord-gtk-devel gnome-bluetooth-devel gnome-desktop-devel gnome-menus-devel gnome-online-accounts-devel gnome-settings-daemon-devel grilo-devel ibus-devel libSM-devel libgtop-devel libpwquality-devel mit-krb5-devel libnma-devel polkit-devel pulseaudio-devel samba-devel upower-devel vala-devel libxml2-devel libX11-devel gtk4-devel libadwaita-devel cups-devel libgudev-devel libwacom-devel clutter-devel libsecret-devel libcanberra-devel udisks2-devel gsound-devel gcr4-devel gnutls-devel tecla
 git clone https://github.com/void-linux/void-mklive /build/mk
 git -C /build/mk checkout 92e580a90a5e806649f95b772650f03a598c9f35
 bash /path/to/Theta/live/build /build/mk
@@ -34,3 +35,11 @@ Chrome is preselected. Clear it to skip all extras. The same checklist applies t
 * SHA-256 pins in software and user-apps must be refreshed when changing third-party releases. Failed system extras are logged as OPTIONAL_FAILED after GRUB setup.
 
 For QA, inspect the live user's runtime directory for theta-install.log, compare the live session and the installed system, and test firmware and graphics on actual hardware before general distribution.
+
+## System updates and live networking
+
+build-settings pins GNOME Control Center 48.3 and adds the Theta dialog to System. Build with the matching Void GNOME stack. The local binary and D-Bus service take precedence over the distribution copy. Rebuild them for each GNOME upgrade. The upstream GPL source URL and checksum are in build-settings. The changes are in theta-panel.inc and build-settings.
+
+The preview baseline is 0.0.0. No update host is configured. To connect a channel, provision /etc/theta/channel with its HTTPS base URL and /etc/theta/release.pem with a trusted public key. Serve a plain three-component version at /version and its detached OpenSSL SHA-256 signature at /version.sig. Keep signing keys offline. Set /etc/theta/version at release build time. Never use ISO checksums as update authorization. The future local /usr/libexec/theta-apply must authenticate, verify signed packages and reject downgrades independently. This preview does not install OS updates. No analytics, install counter or upload of logs is implemented.
+
+Live uses kernel modalias matching plus a one-shot runit fallback for unbound PCI and USB network interfaces. NetworkManager handles DHCP and Wi-Fi. Test an offline session with nmcli device and inspect /run/theta-network.log.

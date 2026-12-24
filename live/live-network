@@ -1,0 +1,21 @@
+#!/bin/bash
+# Live only. udev handles hotplug. Retry only still-unbound network devices.
+set -u
+base=${1:-/sys}
+for dev in "$base"/bus/pci/devices/* "$base"/bus/usb/devices/*:*; do
+    [[ -r $dev/modalias && ! -L $dev/driver ]] || continue
+    alias=$(<"$dev/modalias")
+    case $alias in
+        pci:*) [[ -r $dev/class && $(<"$dev/class") == 0x02* ]] || continue ;;
+        usb:*) ;;
+        *) continue ;;
+    esac
+    while read -r module; do
+        [[ $module =~ ^[[:alnum:]_-]+$ ]] || continue
+        path=$(modinfo -F filename "$module" 2>/dev/null) || continue
+        [[ $path == */drivers/net/* ]] || continue
+        modprobe -b "$module" || continue
+        [[ -L $dev/driver ]] && break
+    done < <(modprobe -R "$alias" 2>/dev/null)
+done
+exit 0

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Theta Updates
+Exec=/usr/local/bin/theta-update watch
+OnlyShowIn=GNOME;
+NoDisplay=true

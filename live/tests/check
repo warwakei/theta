@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for file in build setup post installer backend software user-apps hardware chrome dock effects plasma-wall tests/check; do
+for file in build build-settings live-network theta-update setup post installer backend software user-apps hardware chrome dock effects plasma-wall tests/check; do
     bash -n "$file"
 done
 
@@ -93,3 +93,31 @@ for invalid in 'gcc,-x' 'chrome,unknown' 'java26,,wine' 'firefox;id'; do
     if plan_software "$invalid"; then exit 1; fi
 done
 echo 'PASS invalid software selection'
+
+# Isolated update channel, no network or GUI.
+(
+    cd "$fixture"
+    echo 1.4.1 > version
+    echo https://example.invalid > channel
+    echo 1.4.2 > offered
+    openssl genrsa -out private.pem 2048 2>/dev/null
+    openssl rsa -in private.pem -pubout -out release.pem 2>/dev/null
+    openssl dgst -sha256 -sign private.pem -out signature offered
+)
+sed 's|^dir=/etc/theta$|dir=$XDG_RUNTIME_DIR|' theta-update > "$fixture/check-update"
+(
+    export XDG_RUNTIME_DIR="$fixture"
+    curl() {
+        case "$*" in
+            *version.sig*) cp "$XDG_RUNTIME_DIR/signature" "${!#}" ;;
+            *) cp "$XDG_RUNTIME_DIR/offered" "${!#}" ;;
+        esac
+    }
+    zenity() { echo "$*"; if [[ $1 == --question ]]; then return 1; fi; }
+    flock() { return 0; }
+    export -f curl zenity flock
+    [[ $(bash "$fixture/check-update" check) == *'Вышло обновление Theta 1.4.2. Вы хотите обновиться?'* ]]
+    echo 1.4.3 > "$fixture/offered"
+    [[ $(bash "$fixture/check-update" check 2>/dev/null) != *--question* ]]
+    echo 'PASS signed update prompt and invalid signature'
+)

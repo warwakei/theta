@@ -1,0 +1,5 @@
+<schemalist>
+  <schema id="org.theta.updates" path="/org/theta/updates/">
+    <key name="automatic" type="b"><default>true</default></key>
+  </schema>
+</schemalist>

@@ -51,7 +51,7 @@ common=("${packages[@]}" base-system void-repo-nonfree linux-firmware sof-firmwa
     sudo bash curl binutils xz unzip libnotify xdg-utils xdg-user-dirs nss libcups libXScrnSaver
     vulkan-loader liberation-fonts-ttf noto-fonts-ttf dejavu-fonts-ttf grub grub-x86_64-efi efibootmgr)
 if [[ $de == GNOME ]]; then
-    desktop=(gnome-core zenity gnome-text-editor gnome-disk-utility gnome-tweaks xdg-desktop-portal-gnome)
+    desktop=(gnome-core openssl zenity gnome-text-editor gnome-disk-utility gnome-tweaks xdg-desktop-portal-gnome)
     dm=gdm
 else
     desktop=(kde-plasma dolphin sddm)
