@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theta Linux — A Void Linux desktop for x86_64</title>
+<link rel="icon" href="theta.svg"><link rel="stylesheet" href="style.css">
+<header><a class="brand" href="#"><img src="theta.svg" width="32" alt="">Theta</a><nav><a href="/docs/en/">Docs</a><a href="/docs/ru/" lang="ru">Русский</a><a href="#desktop">Desktop</a><a href="#policies">Policies</a></nav><a class="pill" href="#download">Download ↓</a></header>
+<main>
+<section class="hero"><div><p class="eyebrow">LIVE PREVIEW　 /　 x86_64</p>
+<h1>Theta<span> Linux</span></h1>
+<p>A desktop built on Void Linux.<br>Try GNOME from a USB drive, then choose GNOME or KDE Plasma when you install.</p>
+<a class="primary" href="#download"><img src="theta.svg" alt="" width="24">Download Theta <span>↓</span></a>
+<a class="void" href="https://voidlinux.org/"><img src="void.png" alt="" width="28">Built on Void Linux ↗</a></div>
+<a class="scroll" href="#desktop">01　 /　 Desktop　↓</a></section>
+<section id="desktop" class="block"><p class="eyebrow">01　 /　 DESKTOP</p><h2>Inside Theta</h2>
+<div class="show"><div><button data-img="desktop" aria-pressed="true">Desktop</button><button data-img="settings" aria-pressed="false">Updates</button>
+<p id="caption">Open Theta Terminal with Ctrl + Alt + T, browse files in Nautilus, and keep your favorite apps on the compact dock. Choose browsers, JDKs and developer tools during installation.</p></div>
+<img id="screen" src="desktop.png" alt="Nautilus on the Theta desktop" width="1280" height="800"></div></section>
+<section id="download" class="block"><p class="eyebrow">02　 /　 DOWNLOAD</p><h2>Theta Live</h2>
+<p>Build 31e78140　·　ISO　·　2.16 GB　·　x86_64</p>
+<p><a href="/docs/en/">Installation guide ↗</a>　<a href="/docs/ru/">Руководство ↗</a>　<a href="https://github.com/warwakei/theta/releases">All releases ↗</a></p><div class="grid"><div><h3>For Intel and AMD PCs</h3>
+<p>Theta runs on 64-bit x86 processors only. We have no plans to support ARM, including Apple Silicon.</p>
+<p>Boot from a USB drive to try Theta. Installation requires an internet connection and at least 24 GiB of disk space. We recommend 50 GiB if you select every optional app.</p>
+<strong>Back up your entire drive. Whole disk wipes it. Existing partition formats the selected partition. Free space uses unallocated space. Test in a VM first.</strong>
+<a class="primary" href="https://github.com/warwakei/theta/releases/download/preview-31e78140/Theta-Live.zip">Download ZIP ↓</a>
+<small>Extract the ZIP before verifying the ISO.</small></div>
+<div class="verify"><h3>Verify your download</h3><p>Select the ISO to calculate its SHA-256 checksum in your browser. The file stays on your device.</p>
+<label class="pill">Choose file<input id="file" type="file" accept=".iso"></label><output id="result" aria-live="polite"></output>
+<p>SHA-256</p><code id="digest">31e781408415d535bb30ec84f06fcbca490a06b616c1c7512e5906457ed124dd</code><button id="copy">Copy checksum</button> <a href="SHA256SUMS.txt" download>SHA256SUMS.txt ↓</a></div></div></section>
+<section id="policies" class="block"><p class="eyebrow">03　 /　 POLICIES</p><h2>Privacy and updates</h2>
+<details open><summary>Privacy policy</summary>
+<p>Theta build 31e78140 sends no usage analytics, error reports or installation events. We have no plans to track your activity, installed apps or browsing history. The installer stores its log locally in the live session.</p>
+<p>We are considering only two exceptions to this policy. We will update this page before enabling either one.</p>
+<ul><li><strong>Anonymous installer errors</strong>Reports would contain only the installation stage and an error code. They would exclude logs, commands, usernames, file paths and hardware identifiers.</li>
+<li><strong>Successful installation count</strong>After the first successful boot of a new installation, a single request with an empty body would increment a shared counter. A local marker would prevent repeat requests on normal reboots. This counts installations, not individuals, and requires no persistent device identifier.</li></ul>
+<p>Even an empty request exposes some network information. A server or hosting provider may receive your IP address, the time of the request and HTTP headers. We do not plan to include these in Theta statistics. Hosting providers set their own retention periods for technical logs.</p></details>
+<details><summary>Website and third-party services</summary><p>This site uses no advertising trackers or third-party analytics. We serve fonts and images directly. Our hosting provider may use cookies and logs to manage access and protect the service. GitHub handles ISO downloads.</p><p>The installer contacts Void repositories and the sources of the apps you select. Those providers receive download requests under their own privacy policies. Third-party apps may collect their own analytics, which this policy does not cover.</p></details>
+<details><summary>Updates and consent</summary><p>Automatic checks are on by default in GNOME. To turn them off, open Settings → System → Theta Software Update. This preview has no active update channel. Once connected, Theta will fetch the latest version number and its signature after sign-in and once a day after that. It compares versions locally and asks before installation. Choosing Later leaves your system unchanged.</p><p>This preview cannot yet install system updates through Settings. Use XBPS to update Void packages. Apps from other sources may need separate updates.</p></details>
+<details><summary>Terms of use and support</summary><p>Theta is an independent project based on Void Linux. This x86_64 preview may not work with all hardware. Test audio, graphics and networking in the live session before installing. The installer does not support dual boot, Secure Boot or disk encryption.</p><p>Each component retains its original license. You can choose optional apps during installation. For support or privacy questions, contact the owner of the <a href="https://github.com/warwakei/theta">Theta repository</a>. Never post passwords, private keys or full logs.</p></details>
+</section></main><footer><a class="brand" href="#">Θ　Theta</a><a href="https://voidlinux.org/">Void Linux ↗</a><a href="#">Back to top ↑</a></footer>
+<script type="module" src="main.js"></script></html>
