@@ -2,7 +2,6 @@ name: Theta guest
 on: workflow_dispatch
 permissions:
   contents: read
-  actions: read
 jobs:
   image:
     runs-on: ubuntu-24.04
@@ -17,16 +16,11 @@ jobs:
           ls -l /dev/kvm
           sudo setfacl -m u:$USER:rw /dev/kvm
           df -h /
-      - uses: actions/download-artifact@v4
-        with:
-          name: iso
-          github-token: ${{ github.token }}
-          run-id: 52065421098
       - run: |
           set -euo pipefail
           mkdir evidence mnt
-          unzip Theta-Live.zip
           iso=Theta-Live-GNOME-x86_64.iso
+          curl -fsSL --retry 3 "https://github.com/warwakei/theta/releases/download/preview-a70515a9/$iso" -o "$iso"
           echo "a70515a9c847d9b9cb712c670b23f61d6a88d2a1dfc0e7cba7c17838d1b2056b  $iso" | sha256sum -c
           xorriso -osirrox on -indev "$iso" -extract /LiveOS/squashfs.img base.sq -extract /boot/vmlinuz kernel -extract /boot/initrd initrd
           sudo unsquashfs -no-progress base.sq

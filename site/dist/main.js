@@ -4,7 +4,7 @@ document.querySelectorAll('[data-img]').forEach(button=>button.onclick=()=>{
   document.querySelectorAll('[data-img]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
   $('#screen').src=button.dataset.img+'.png'
   $('#screen').alt=button.textContent
-  $('#caption').textContent=button.dataset.img==='settings'?'GNOME Settings checks for updates and asks before installing them. The update channel is not connected in this preview.':'Open Theta Terminal with Ctrl + Alt + T, browse files in Nautilus, and keep your favorite apps on the compact dock. Choose browsers, JDKs and developer tools during installation.'
+  $('#caption').textContent=button.dataset.img==='settings'?'GNOME Settings checks for updates and asks before installing them. The signed GitHub Releases channel is included with installed GNOME systems. Choose Later to skip an update.':'Open Theta Terminal with Ctrl + Alt + T, browse files in Nautilus, and keep your favorite apps on the compact dock. Choose browsers, JDKs and developer tools during installation.'
 })
 $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText($('#digest').textContent);$('#copy').textContent='Copied'}catch{$('#copy').textContent='Select the checksum to copy it'}}
 $('#file').onchange=async e=>{
