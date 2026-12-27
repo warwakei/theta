@@ -32,6 +32,10 @@ def click(pattern)
   hit=@words.find{|a| a.last.match?(pattern)}
   abort "Missing #{pattern}" unless hit
   x,y,w,h=hit[6,4].map(&:to_i)
+  point(x+w/2,y+h/2)
+end
+def point(x,y)
+  w=h=0
   events=[['x',x+w/2,@w],['y',y+h/2,@h]].map{|axis,p,size| {type:'abs',data:{axis:axis,value:p*32767/size}}}
   qmp('input-send-event',{events:events})
   sleep 0.4
@@ -42,7 +46,7 @@ def click(pattern)
 end
 $stdout.sync=true
 if ARGV[0]=='live'
-  sleep 45
+  sleep 65
   capture('live')
   exit
 end
@@ -62,10 +66,10 @@ end
 click(/update/i)
 sleep 2
 capture('dialog')
-click(/^Check$/i)
+point(@w/2,@h*555/1000)
 sleep 8
 capture('prompt')
-click(/^Now$/i)
+keys("ret")
 sleep 3
 capture('auth')
 type('thetatest')
@@ -75,6 +79,6 @@ abort 'Update was not confirmed' unless capture('result') =~ /installed/i
 keys('ret')
 sleep 2
 capture('again')
-click(/^Check$/i)
+point(@w/2,@h*555/1000)
 sleep 6
 abort 'No confirmation' unless capture('current') =~ /up to date/i
