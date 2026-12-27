@@ -1,0 +1,60 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export work
+mkdir -p "$work"/{usr/local/bin,usr/libexec,usr/share/applications,usr/share/pixmaps,etc/xdg/autostart,etc/theta,run,var/tmp}
+cp theta-update theta-apply dock effects user-apps software dock.desktop effects.desktop theta-dock.png theta-effects.png theta-update.desktop version channel pack-update "$work/"
+(
+    cd "$work"
+    openssl genrsa -out private.pem 2048 2>/dev/null
+    openssl rsa -in private.pem -pubout -out release.pem 2>/dev/null
+    echo 1.4.2 > version
+    bash pack-update feed "$work/private.pem"
+    cp release.pem channel etc/theta/
+    echo 1.4.1 >etc/theta/version
+    echo original >usr/local/bin/theta-update
+)
+# Isolate every write and replace network/desktop interactions.
+sed -e 's/\$EUID == 0/1 == 1/' -e 's/$(uname -m)/x86_64/' \
+    -e "s|/etc/|$work/etc/|g;s|/usr/share/|$work/usr/share/|g;s|/usr/local/|$work/usr/local/|g;s|/usr/libexec/|$work/usr/libexec/|g;s|/run/theta|$work/run/theta|g;s|/var/tmp/|$work/var/tmp/|g" theta-apply >"$work/apply"
+sed "s|^dir=/etc/theta|dir=$work/etc/theta|" theta-update >"$work/client"
+curl() { local url=${@: -3:1}; cp "$work/feed/${url##*/}" "${!#}"; }
+flock() { return 0; }
+zenity() {
+    echo "$*"
+    if [[ $1 == --question ]]; then [[ ${reply:-no} == yes ]]; fi
+}
+pkexec() {
+    echo called >>"$work/calls"
+    [[ $1 == /usr/libexec/theta-apply ]] && bash "$work/apply" "$2"
+}
+mv() {
+    if [[ ${fail:-} == yes && $2 == *theta-dock.* ]]; then return 1; fi
+    command mv "$@"
+}
+export -f curl flock zenity pkexec mv
+export XDG_RUNTIME_DIR="$work" LANG=ru_RU.UTF-8 LC_ALL=
+[[ $(bash "$work/client" check) == *'Вышло обновление Theta 1.4.2. Вы хотите обновиться?'* ]]
+[[ ! -e $work/calls ]]
+reject() {
+    if bash "$work/apply" "$1" >/dev/null 2>&1; then exit 1; fi
+    [[ $(cat "$work/etc/theta/version") == 1.4.1 && $(cat "$work/usr/local/bin/theta-update") == original ]]
+}
+reject 1.4.0
+reject 1.4.1
+reject 1.4.3
+reject '../evil'
+cp "$work/feed/theta.tar.gz" "$work/saved"
+echo bad >>"$work/feed/theta.tar.gz"
+reject 1.4.2
+cp "$work/saved" "$work/feed/theta.tar.gz"
+fail=yes reject 1.4.2
+export reply=yes
+bash "$work/client" check
+[[ $(cat "$work/etc/theta/version") == 1.4.2 ]]
+cmp theta-update "$work/usr/local/bin/theta-update"
+[[ $(bash "$work/client" check) != *--question* ]]
+[[ $(wc -l <"$work/calls") -eq 1 ]]
+echo 'PASS signed update, consent, version binding, tamper rejection and rollback'

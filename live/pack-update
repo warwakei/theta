@@ -1,0 +1,46 @@
+#!/bin/bash
+# Build outside the repository. Never copy the signing key into a build tree.
+set -euo pipefail
+out=${1:?output directory}
+key=${2:?signing key path}
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+[[ $key == /* ]]
+cd "$(dirname "$0")"
+export COPYFILE_DISABLE=1
+cp version "$out/"
+tar -czf "$out/theta.tar.gz" version theta-update theta-apply dock effects user-apps software dock.desktop effects.desktop theta-dock.png theta-effects.png theta-update.desktop
+for item in version theta.tar.gz; do
+    openssl dgst -sha256 -sign "$key" -out "$out/$item.sig" "$out/$item"
+    openssl dgst -sha256 -verify release.pem -signature "$out/$item.sig" "$out/$item"
+done
+# Bootstrap only Theta GNOME installations that predate the signed channel.
+{
+    cat <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin
+[[ $EUID == 0 && $(uname -m) == x86_64 && ! -e /usr/local/bin/theta-install ]]
+[[ -f /etc/theta/version && $(cat /etc/theta/version) == 0.0.0 ]]
+[[ -f /usr/local/bin/theta-update && -f /usr/share/glib-2.0/schemas/org.theta.updates.gschema.xml ]]
+command -v pkexec >/dev/null
+exec 8>/run/theta-update.lock
+flock -n 8
+tmp=$(mktemp -d /var/tmp/theta-connect.XXXXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+cd "$tmp"
+SCRIPT
+    for item in theta-update theta-apply channel release.pem; do
+        printf "cat > %s <<'THETA_DATA'\n" "$item"
+        cat "$item"
+        echo THETA_DATA
+    done
+    cat <<'SCRIPT'
+if [[ -f /etc/theta/release.pem ]]; then cmp release.pem /etc/theta/release.pem; fi
+install -Dm755 theta-apply /usr/libexec/theta-apply
+install -m755 theta-update /usr/local/bin/theta-update
+install -m644 release.pem channel /etc/theta/
+echo 'Open Settings → System → Theta Software Update → Check for Updates.'
+SCRIPT
+} >"$out/connect-theta.sh"
+bash -n "$out/connect-theta.sh"

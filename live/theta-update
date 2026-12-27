@@ -8,33 +8,60 @@ message() {
 check() (
     exec 9>"$XDG_RUNTIME_DIR/theta-check.lock"
     flock -n 9 || exit 0
+    if [[ -e /usr/local/bin/theta-install ]]; then
+        message "Boot your installed system to update Theta."
+        exit 0
+    fi
     if [[ ! -s $dir/channel || ! -s $dir/release.pem ]]; then
         message 'The Theta update channel is not connected yet. No data was sent.'
         exit 0
     fi
     url=$(<"$dir/channel")
     [[ $url == https://* ]] || exit 1
-    tmp=$(mktemp -d)
+    tmp=$(mktemp -d) || exit 1
     trap 'rm -rf -- "$tmp"' EXIT
     for item in version version.sig; do
-        curl -q --proto '=https' -fsS --max-time 20 --max-filesize 8192 "$url/$item" -o "$tmp/$item" || exit 1
+        curl -q --proto "=https" --proto-redir "=https" -fsSL --max-time 20 --max-filesize 8192 "$url/$item" -o "$tmp/$item" || exit 1
     done
     openssl dgst -sha256 -verify "$dir/release.pem" -signature "$tmp/version.sig" "$tmp/version" >/dev/null || exit 1
     next=$(<"$tmp/version")
-    current=$(<"$dir/version")
+    current=$(cat "$dir/version") || exit 1
     [[ $next =~ ^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$ ]] || exit 1
     if [[ $next == "$current" || $(printf '%s\n' "$current" "$next" | sort -V | tail -1) != "$next" ]]; then
-        message 'Theta is up to date.'
+        [[ $mode == check ]] || exit 0
+        label="Update Void packages"
+        status="Theta $current is up to date."
+        case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
+            ru*) label="Обновить пакеты Void"; status="Установлена актуальная версия Theta $current." ;;
+        esac
+        choice=$(zenity --info --no-markup --title=Theta --text="$status" --extra-button="$label" || true)
+        if [[ $choice == "$label" ]]; then
+            # Keep XBPS interactive so users can inspect packages before accepting.
+            /usr/bin/kitty --hold /usr/bin/sudo /usr/bin/xbps-install -Su
+        fi
         exit 0
     fi
     [[ $mode == check ]] || enabled || exit 0
-    zenity --question --no-markup --title=Theta --text="Theta $next is available. Would you like to update now?" \
-        --ok-label="Update Now" --cancel-label="Later" || exit 0
-    # The feed is data only. Never execute commands or URLs from a release.
-    if [[ -x /usr/libexec/theta-apply ]]; then
-        /usr/libexec/theta-apply "$next" || exit 1
+    prompt="Theta $next is available. Would you like to update now?"
+    yes="Update Now"
+    later="Later"
+    success="Theta $next installed. Sign out and back in to reload desktop components."
+    failure="Update cancelled or unsuccessful. Check your connection, administrator access and signature."
+    case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
+        ru*)
+            prompt="Вышло обновление Theta $next. Вы хотите обновиться?"
+            yes="Обновить"
+            later="Позже"
+            success="Theta $next установлена. Выйдите из сеанса и войдите снова."
+            failure="Установка отменена или не удалась. Проверьте сеть, права администратора и подпись."
+            ;;
+    esac
+    zenity --question --no-markup --title=Theta --text="$prompt" \
+        --ok-label="$yes" --cancel-label="$later" || exit 0
+    if pkexec /usr/libexec/theta-apply "$next"; then
+        zenity --info --no-markup --title=Theta --text="$success"
     else
-        zenity --info --text="Update installation is not available yet. No changes were made."
+        zenity --error --no-markup --title=Theta --text="$failure"
     fi
 )
 mode=${1:-check}
@@ -42,9 +69,8 @@ case $mode in
     check) check || message 'Could not check for updates. Check your connection and the release signature.' ;;
     watch)
         sleep 90
-        while :; do
-            if enabled; then check || true; fi
-            sleep 86400
-        done ;;
+        if enabled; then check || true; fi
+        sleep 86310
+        exec /usr/local/bin/theta-update watch ;;
     *) exit 2 ;;
 esac

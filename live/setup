@@ -43,7 +43,8 @@ install -Dm644 theta-update.desktop "$root/etc/xdg/autostart/theta-update.deskto
 install -Dm644 org.theta.updates.gschema.xml "$root/usr/share/glib-2.0/schemas/org.theta.updates.gschema.xml"
 chroot "$root" glib-compile-schemas /usr/share/glib-2.0/schemas
 mkdir -p "$root/etc/theta" "$root/usr/local/share/dbus-1/services"
-echo 0.0.0 > "$root/etc/theta/version"
+install -Dm755 theta-apply "$root/usr/libexec/theta-apply"
+install -m644 release.pem version channel "$root/etc/theta/"
 sed 's|^Exec=/usr/bin/gnome-control-center|Exec=/usr/local/bin/gnome-control-center|' \
     "$root/usr/share/dbus-1/services/org.gnome.Settings.service" > "$root/usr/local/share/dbus-1/services/org.gnome.Settings.service"
 ext=$root/usr/share/gnome-shell/extensions

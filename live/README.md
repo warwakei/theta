@@ -40,6 +40,19 @@ For QA, inspect the live user's runtime directory for theta-install.log, compare
 
 build-settings pins GNOME Control Center 48.3 and adds the Theta dialog to System. Build with the matching Void GNOME stack. The local binary and D-Bus service take precedence over the distribution copy. Rebuild them for each GNOME upgrade. The upstream GPL source URL and checksum are in build-settings. The changes are in theta-panel.inc and build-settings.
 
-The preview baseline is 0.0.0. No update host is configured. To connect a channel, provision /etc/theta/channel with its HTTPS base URL and /etc/theta/release.pem with a trusted public key. Serve a plain three-component version at /version and its detached OpenSSL SHA-256 signature at /version.sig. Keep signing keys offline. Set /etc/theta/version at release build time. Never use ISO checksums as update authorization. The future local /usr/libexec/theta-apply must authenticate, verify signed packages and reject downgrades independently. This preview does not install OS updates. No analytics, install counter or upload of logs is implemented.
 
 Live uses kernel modalias matching plus a one-shot runit fallback for unbound PCI and USB network interfaces. NetworkManager handles DHCP and Wi-Fi. Test an offline session with nmcli device and inspect /run/theta-network.log.
+
+## Signed GNOME updates
+
+The installed GNOME session checks the latest stable GitHub Release after 90 seconds and then daily. Settings → System → Theta Software Update also works when scheduled checks are disabled. The release channel contains version and version.sig. After confirmation and administrator authentication the installer fetches theta.tar.gz and its detached signature from the matching theta-vX.Y.Z tag. It verifies the pinned public key, version and fixed destination list. A failed file replacement attempts rollback. Power loss may still require recovery. Administrators can inspect the installed version in /etc/theta/version.
+
+The 31e78140 ISO predates the channel. Follow the [one-time setup](https://thetalinux.fun/docs/en/#updates) on the installed GNOME desktop. Live sessions and Plasma do not use this updater. When current, manual checks offer an interactive XBPS update separately. Firmware, boot partitions and personal files are outside the Theta bundle.
+
+### Publishing
+
+Keep the signing key outside Git, build hosts and CI. Back it up encrypted offline. Check that the release public key matches live/release.pem. Bump live/version using three decimal components, review the payload in live/pack-update, run bash live/tests/check on Linux and commit. From the repository root on the signing machine run:
+
+    bash live/pack-update /path/to/empty/output /absolute/private/key.pem
+
+Create a draft GitHub Release for theta-vX.Y.Z at the reviewed commit. Attach version, version.sig, theta.tar.gz, theta.tar.gz.sig and connect-theta.sh. Verify the assets and publish as latest. Never replace published tags. Keep ISO-only releases marked as prereleases so they cannot displace the update channel. For a corrective release use a higher version. Test the previous client against the new package before publishing.

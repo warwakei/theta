@@ -1,0 +1,74 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/bin:/bin
+umask 077
+cd /
+[[ $EUID == 0 && $# == 1 && $(uname -m) == x86_64 ]] || exit 1
+[[ ! -e /usr/local/bin/theta-install ]] || exit 1
+dir=/etc/theta
+exec 8>/run/theta-update.lock
+flock -n 8 || exit 1
+next=$1
+current=$(cat "$dir/version")
+pattern='^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$'
+[[ $current =~ $pattern && $next =~ $pattern && $current != "$next" ]] || exit 1
+[[ $(printf '%s\n' "$current" "$next" | LC_ALL=C sort -V | tail -1) == "$next" ]] || exit 1
+tmp=$(mktemp -d /var/tmp/theta.XXXXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+cd "$tmp"
+url=https://github.com/warwakei/theta/releases/download/theta-v$next
+for name in theta.tar.gz.sig theta.tar.gz; do
+    curl -q --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 120 --max-filesize 67108864 "$url/$name" -o "$name"
+done
+openssl dgst -sha256 -verify "$dir/release.pem" -signature theta.tar.gz.sig theta.tar.gz
+# Only signed payloads reach tar. Never interpret a path or command from the feed.
+tar -xzf theta.tar.gz --no-same-owner
+printf '%s\n' "$next" | cmp - version
+files=(theta-update theta-apply dock effects user-apps software dock.desktop effects.desktop theta-dock.png theta-effects.png theta-update.desktop version)
+targets=(/usr/local/bin/theta-update /usr/libexec/theta-apply /usr/local/bin/theta-dock /usr/local/bin/theta-effects /usr/local/bin/theta-user-apps /usr/local/share/theta/software /usr/share/applications/theta-dock.desktop /usr/share/applications/theta-effects.desktop /usr/share/pixmaps/theta-dock.png /usr/share/pixmaps/theta-effects.png /etc/xdg/autostart/theta-update.desktop /etc/theta/version)
+mkdir backup
+for i in "${!files[@]}"; do
+    file=${files[i]}
+    dest=${targets[i]}
+    if [[ ( $file == user-apps || $file == software ) && ! -f /etc/theta-user-apps ]]; then continue; fi
+    [[ -s $file && ! -L $file && ! -L $dest ]]
+    if [[ -e $dest ]]; then
+        [[ -f $dest ]]
+        cp -p "$dest" "backup/$i"
+    fi
+    if (( i < 5 )); then bash -n "$file"; fi
+done
+last=-1
+pending=
+cleanup() {
+    local rc=$? j path
+    trap - EXIT
+    set +e
+    if [[ -n $pending ]]; then rm -f -- "$pending"; fi
+    if (( rc != 0 )); then
+        for (( j=last; j>=0; j-- )); do
+            path=${targets[j]}
+            [[ ${files[j]} != user-apps && ${files[j]} != software || -f /etc/theta-user-apps ]] || continue
+            if [[ -f backup/$j ]]; then
+                mv -f "backup/$j" "$path" || { echo "Recover from $tmp/backup" >&2; exit 1; }
+            else
+                rm -f -- "$path"
+            fi
+        done
+    fi
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+for i in "${!files[@]}"; do
+    file=${files[i]}
+    dest=${targets[i]}
+    if [[ ( $file == user-apps || $file == software ) && ! -f /etc/theta-user-apps ]]; then continue; fi
+    pending=$(mktemp "$dest.XXXXXXXX")
+    mode=755
+    if (( i >= 5 )); then mode=644; fi
+    install -m "$mode" "${files[i]}" "$pending"
+    last=$i
+    mv -f "$pending" "$dest"
+    pending=
+done

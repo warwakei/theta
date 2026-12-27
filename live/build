@@ -9,7 +9,7 @@ mk=${1:?Pass path to void-mklive checkout}
 mkdir -p "$mk/theta-assets"
 dest=$(realpath "$mk/theta-assets")
 rm -f -- "$dest/extension.js" "$dest/metadata.json"
-cp build-settings theta-panel.inc theta-update org.theta.updates.gschema.xml live-network packages defaults theta-waves.xml setup *.desktop dock compact.css fonts.conf effects plasma-wall installer backend hardware chrome software user-apps post "$dest/"
+cp build-settings theta-panel.inc theta-update theta-apply release.pem version channel org.theta.updates.gschema.xml live-network packages defaults theta-waves.xml setup *.desktop dock compact.css fonts.conf effects plasma-wall installer backend hardware chrome software user-apps post "$dest/"
 cp theta-effects.png theta-dock.png "$dest/"
 mkdir -p "$dest/wallpapers"
 cp wallpapers/*.png "$dest/wallpapers/"

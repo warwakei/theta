@@ -121,3 +121,4 @@ sed 's|^dir=/etc/theta$|dir=$XDG_RUNTIME_DIR|' theta-update > "$fixture/check-up
     [[ $(bash "$fixture/check-update" check 2>/dev/null) != *--question* ]]
     echo 'PASS signed update prompt and invalid signature'
 )
+bash tests/updates
