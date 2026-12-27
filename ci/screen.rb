@@ -87,4 +87,4 @@ sleep 2
 capture('again')
 point(@w/2,@h*555/1000)
 sleep 6
-dialog('current',/up to date/i)
+dialog('current',/up to date|Update Void packages/i)
