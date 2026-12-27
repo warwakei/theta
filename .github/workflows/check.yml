@@ -12,10 +12,6 @@ jobs:
           persist-credentials: false
       - name: Check shell scripts and GPU decisions
         run: bash live/tests/check
-      - name: Check GNOME extension syntax
-        run: |
-          node --input-type=module --check < live/extension.js
-          node -e "JSON.parse(require('fs').readFileSync('live/metadata.json'))"
       - name: Compile Theta Terminal
         run: |
           sudo apt-get update -qq

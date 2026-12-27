@@ -31,6 +31,12 @@ if [[ $de == Plasma ]]; then
     printf '[Desktop Entry]\nType=Application\nName=Theta Wallpaper\nOnlyShowIn=KDE;\nExec=theta-plasma-wall\n' > "$root/etc/xdg/autostart/theta-plasma-wall.desktop"
     exit 0
 fi
+# GNOME Shell otherwise inhibits its own transitions on software renderers.
+# Leave the packaged desktop file intact and respect the accessibility switch.
+shell_entry=usr/share/applications/org.gnome.Shell.desktop
+install -Dm644 "$root/$shell_entry" "$root/usr/local/share/applications/org.gnome.Shell.desktop"
+sed -i 's|^Exec=/usr/bin/gnome-shell$|Exec=/usr/bin/gnome-shell --force-animations|' "$root/usr/local/share/applications/org.gnome.Shell.desktop"
+grep -Fxq 'Exec=/usr/bin/gnome-shell --force-animations' "$root/usr/local/share/applications/org.gnome.Shell.desktop"
 install -Dm755 theta-settings "$root/usr/local/bin/gnome-control-center"
 install -Dm755 theta-update "$root/usr/local/bin/theta-update"
 install -Dm644 theta-update.desktop "$root/etc/xdg/autostart/theta-update.desktop"
@@ -47,14 +53,15 @@ chmod -R a+rX "$ext/$dock"
 chroot "$root" glib-compile-schemas "/usr/share/gnome-shell/extensions/$dock/schemas"
 install -Dm755 dock "$root/usr/local/bin/theta-dock"
 install -Dm644 dock.desktop "$root/usr/share/applications/theta-dock.desktop"
+install -Dm644 theta-dock.png "$root/usr/share/pixmaps/theta-dock.png"
+install -Dm644 theta-effects.png "$root/usr/share/pixmaps/theta-effects.png"
 install -Dm644 JosefinSans.ttf "$root/usr/share/fonts/theta/JosefinSans.ttf"
 install -Dm644 Josefin-OFL.txt "$root/usr/share/licenses/josefin-sans/OFL.txt"
 install -Dm644 fonts.conf "$root/etc/fonts/conf.d/60-theta.conf"
 for gtk in gtk-3.0 gtk-4.0; do
     install -Dm644 compact.css "$root/etc/skel/.config/$gtk/gtk.css"
 done
-mkdir -p "$ext/motion@theta.local" "$ext/blur-my-shell@aunetx"
-cp extension.js metadata.json "$ext/motion@theta.local/"
+mkdir -p "$ext/blur-my-shell@aunetx"
 unzip -oq blur.zip -d "$ext/blur-my-shell@aunetx"
 chmod -R a+rX "$ext/blur-my-shell@aunetx"
 chroot "$root" glib-compile-schemas /usr/share/gnome-shell/extensions/blur-my-shell@aunetx/schemas

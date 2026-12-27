@@ -1,81 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
-export XDG_RUNTIME_DIR="$work"
-sed 's|^cd /usr/local/share/theta$|cd "$XDG_RUNTIME_DIR"|' installer > "$work/frontend"
+# Exercise backend routing against fake devices only. Stop before package or disk writes.
+source <(sed -n '/^eligible()/,/^case /{ /^case /!p; }' backend |
+    sed 's/-b \$disk/-n $disk/g; s/-b \$part/-n $part/g; s|-d /sys/firmware/efi/efivars|-n yes|; s/-b \$efi/-n $efi/')
+blockdev() { echo 42949672960; }
+blkid() { echo vfat; }
+lsblk() {
+    case "$2" in
+        TYPE) if [[ $3 == /dev/vda ]]; then echo disk; else echo part; fi ;;
+        PKNAME) echo vda ;;
+        RM|RO) echo 0 ;;
+        TRAN) echo virtio ;;
+        TYPE,MOUNTPOINTS) printf 'disk\npart %s\n' "$mounted" ;;
+        PARTTYPE) echo "$guid" ;;
+        NAME,PARTTYPE) echo '/dev/vda1 c12a7328-f81f-11d2-ba4b-00a0c93ec93b' ;;
+        *) echo "$3 mock" ;;
+    esac
+}
+mounted=
+guid=0fc63daf-8483-4772-8e79-3d69d8477de4
+[[ $(partition_info /dev/vda2) == /dev/vda1 ]]
+[[ $(identify /dev/vda) != "$(identify /dev/vda2)" ]]
+guid=other
+if identify /dev/vda2; then exit 1; fi
+mounted=/live
+if identify /dev/vda; then exit 1; fi
+echo 'PASS installer target identity, partition type and mount guards'
 
-# Only shell builtins and the stubs below can run in the test subshell.
-./hardware() { echo "Test hardware"; }
-grep() { return 1; }
-flock() { return 0; }
-getent() { return 1; }
-lsblk() { echo 'Test disk 32G'; }
-curl() { [[ $scenario != offline ]]; }
-zenity() {
-    case "$*" in
-        *--radiolist*) echo "$desktop" ;;
-        *--checklist*)
-            case $scenario in
-                skip) echo "" ;;
-                cancel-apps) return 1 ;;
-                *) echo chrome,java21 ;;
-            esac ;;
-        *--list*) echo /dev/vda ;;
-        *--entry-text*) echo tester ;;
-        *--password*Repeat*)
-            if [[ $scenario == mismatch ]]; then echo different; else echo sample123; fi ;;
-        *--password*) echo sample123 ;;
-        *--entry*)
-            case $scenario in
-                cancel) return 1 ;;
-                wrong-drive) echo 'ERASE /dev/vdb' ;;
-                *) echo 'ERASE /dev/vda' ;;
-            esac ;;
-        *--progress*) while read -r line; do :; done ;;
-        *--info*) echo success >> "$work/events" ;;
-        *--error*) echo error >> "$work/events" ;;
-        *) return 2 ;;
-    esac
-}
-sudo() {
-    [[ $1 == -n && $2 == ./backend ]] || return 2
-    case $3 in
-        list)
-            if [[ $scenario != no-disks ]]; then
-                printf '%s\n' /dev/vda 32G TestDisk ABC
-            fi ;;
-        identify) echo fixture-id ;;
-        install)
-            echo "install $4 $5 $6 $7" >> "$work/events"
-            local secret
-            IFS= read -r secret || return 2
-            [[ $# == 8 && ( $8 == chrome,java21 || ( $scenario == skip && -z $8 ) ) && $secret == sample123 && $scenario != failure ]] ;;
-        *) return 2 ;;
-    esac
-}
-check() {
-    local scenario=$1 desktop=$2 expected=$3 status=$4 result
-    : > "$work/events"
-    set +e
-    (PATH="$work"; source "$work/frontend")
-    result=$?
-    set -e
-    if [[ $result != "$status" || $(<"$work/events") != "$expected" ]]; then
-        printf 'FAIL %s %s (status %s)\n%s\n' "$scenario" "$desktop" "$result" "$(<"$work/events")" >&2
-        exit 1
-    fi
-    echo "PASS installer $scenario $desktop"
-}
-check cancel GNOME '' 1
-check wrong-drive Plasma '' 1
-check mismatch GNOME error 1
-check offline Plasma error 1
-check no-disks GNOME error 1
-check failure Plasma $'install /dev/vda fixture-id Plasma tester\nerror' 1
-for environment in GNOME Plasma; do
-    check confirmed "$environment" "install /dev/vda fixture-id $environment tester"$'\nsuccess' 0
+# Exercise bounds independently of the machine's firmware or real disks.
+free_ranges() { [[ $1 == /dev/vda ]] && printf '1 25177\n32000 84000\n'; }
+boot_mib() { echo 600; }
+plan_gap /dev/vda@1@24
+[[ $gib == 24 && $offset == 1 && $parent == /dev/vda ]]
+plan_gap /dev/vda@32000@50
+for invalid in /dev/vda@1@23 /dev/vda@1@25 /dev/vda@2@24 /dev/vda@32000@51 /dev/vda@1@00 /dev/vda@1@-1 /dev/vda@1@24x /dev/vdb@1@24; do
+    if plan_gap "$invalid"; then exit 1; fi
 done
-check cancel-apps Plasma '' 1
-check skip GNOME $'install /dev/vda fixture-id GNOME tester\nsuccess' 0
+boot_mib() { echo 602; }
+if plan_gap /dev/vda@1@24; then exit 1; fi
+echo 'PASS gap selection, alignment boundaries and boot overhead'

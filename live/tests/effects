@@ -19,7 +19,7 @@ gsettings() {
 gnome-extensions() {
     case "$1" in
         list)
-            for id in blur-my-shell@aunetx motion@theta.local; do
+            for id in blur-my-shell@aunetx; do
                 if [[ -f $state/$id && $(<"$state/$id") == enable ]]; then echo "$id"; fi
             done ;;
         info) return 0 ;;
@@ -52,7 +52,7 @@ run
 expect full
 run
 expect minimal
-echo true > "$state/enable-animations"
+echo enable > "$state/blur-my-shell@aunetx"
 expect custom
 : > "$state/log"
 pick=custom run choose

@@ -3,6 +3,6 @@ Type=Application
 Name=Theta · Visual Effects
 Exec=theta-effects choose
 Keywords=Animations;Motion;Blur;Performance;
-Icon=preferences-desktop-theme
+Icon=theta-effects
 Categories=System;
 Terminal=false

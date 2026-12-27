@@ -2,7 +2,7 @@
 Type=Application
 Name=Theta · Dock
 Exec=theta-dock
-Icon=preferences-desktop-display
+Icon=theta-dock
 Categories=Settings;DesktopSettings;
 Keywords=Dock;Visibility;Panel;
 OnlyShowIn=GNOME;

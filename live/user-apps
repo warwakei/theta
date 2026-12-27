@@ -2,15 +2,29 @@
 set -euo pipefail
 . /usr/local/share/theta/software
 state="$HOME/.local/state/theta-apps"
-mkdir -p "$state"
+umask 077
+if ! mkdir -p "$state" || ! touch "$state/install.log"; then
+    zenity --warning --text="Cannot write to your home folder. Check the filesystem and available disk space, including the VM host."
+    exit 1
+fi
 exec 9>"$state/lock"
 flock -n 9 || exit 0
 tmp=$(mktemp -d "$state/work.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
 
+require_space() {
+    local available
+    available=$(df -Pk "$HOME" | awk 'END {print $4}')
+    if (( available < $1 * 1024 * 1024 )); then
+        echo "Not enough free space. Allow at least $1 GiB for $app." >&2
+        return 1
+    fi
+}
+
 install_one() {
     case $1 in
         brave|discord|ayugram)
+            require_space 3
             flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
             case $1 in
                 brave) flatpak --user install -y --noninteractive flathub com.brave.Browser ;;
@@ -20,8 +34,17 @@ install_one() {
                         49541e93ff128067e794a5a2640e34bdc3afd9cf0fb24e430595c391b49a379b "$tmp/ayu.flatpak"
                     flatpak --user install -y --noninteractive --bundle "$tmp/ayu.flatpak" ;;
             esac ;;
-        python313) uv python install 3.13; uv python update-shell ;;
+        python313)
+            require_space 1
+            uv python install 3.13
+            uv python find --managed-python 3.13
+            uv python update-shell ;;
         anaconda)
+            if [[ -x $HOME/anaconda3/bin/conda ]] && "$HOME/anaconda3/bin/conda" --version; then
+                "$HOME/anaconda3/bin/conda" init bash
+                return
+            fi
+            require_space 10
             fetch_verified https://repo.anaconda.com/archive/Anaconda3-2026.07-1-Linux-x86_64.sh \
                 9f49042048e9a8220c1cddf9192054290724052d3b2a86f938f9f5edd911db8f "$tmp/anaconda.sh"
             bash "$tmp/anaconda.sh" -b -p "$HOME/anaconda3"
@@ -34,18 +57,21 @@ failed=()
 while IFS= read -r app; do
     [[ $app =~ ^[a-z0-9]+$ && ! -f $state/$app.done ]] || continue
     notify-send "Theta" "Installing $app…" || true
+    printf '\n[%s] Installing %s\n' "$(date -Is)" "$app" >>"$state/install.log"
     set +e
     ( set -e; install_one "$app" ) </dev/null >>"$state/install.log" 2>&1
     result=$?
     set -e
+    rm -f -- "$tmp/ayu.flatpak" "$tmp/anaconda.sh"
     if (( result == 0 )); then
         touch "$state/$app.done"
     else
-        failed+=("$app")
+        reason=$(tail -n 1 "$state/install.log" | cut -c 1-140)
+        failed+=("$app — ${reason:-exit $result}")
     fi
 done < /etc/theta-user-apps
 if (( ${#failed[@]} )); then
-    zenity --warning --no-markup --text="Could not install: ${failed[*]}. Retry with theta-user-apps or sign in again. Log: $state/install.log"
+    zenity --warning --no-markup --text="Could not install:\n${failed[*]}\nRetry with theta-user-apps or sign in again. Log: $state/install.log"
     exit 1
 fi
 rm -f "$HOME/.config/autostart/theta-apps.desktop"

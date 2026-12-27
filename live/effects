@@ -1,7 +1,6 @@
 #!/bin/sh
 set -eu
 blur=blur-my-shell@aunetx
-motion=motion@theta.local
 schema=org.gnome.shell.extensions.blur-my-shell.applications
 schemas=/usr/share/gnome-shell/extensions/$blur/schemas
 interface=org.gnome.desktop.interface
@@ -9,14 +8,10 @@ interface=org.gnome.desktop.interface
 current_profile() {
     enabled=$(gnome-extensions list --enabled)
     has_blur=false
-    has_motion=false
     if printf '%s\n' "$enabled" | grep -Fxq "$blur"; then has_blur=true; fi
-    if printf '%s\n' "$enabled" | grep -Fxq "$motion"; then has_motion=true; fi
     if [ "$(gsettings get "$interface" enable-animations)" = false ]; then
-        if "$has_blur" || "$has_motion"; then echo custom; return; fi
+        if "$has_blur"; then echo custom; return; fi
         echo minimal
-    elif ! "$has_motion"; then
-        echo custom
     elif ! "$has_blur"; then
         echo motion
     elif [ "$(gsettings --schemadir "$schemas" get "$schema" blur)" = true ]; then
@@ -33,9 +28,9 @@ case "$profile" in
         set --
         for item in full balanced motion minimal; do
             case "$item" in
-                full) label="Window animations and blur across the desktop" ;;
-                balanced) label="Window animations and GNOME Shell blur only" ;;
-                motion) label="Window animations without blur" ;;
+                full) label="GNOME animations and blur across the desktop" ;;
+                balanced) label="GNOME animations and GNOME Shell blur only" ;;
+                motion) label="GNOME animations without blur" ;;
                 minimal) label="No animations or blur" ;;
             esac
             if [ "$item" = "$current" ]; then
@@ -72,9 +67,7 @@ case "$profile" in
 esac
 if [ "$profile" = minimal ]; then
     gsettings set "$interface" enable-animations false
-    gnome-extensions disable "$motion"
 else
     gsettings set "$interface" enable-animations true
-    gnome-extensions enable "$motion"
 fi
 notify-send Theta "Visual effects · $profile"

@@ -11,17 +11,133 @@ eligible() {
     tree=$(lsblk -nrpo TYPE,MOUNTPOINTS "$disk") || return 1
     [[ -n $tree ]] && ! grep -Evq '^(disk|part)[[:space:]]*$' <<< "$tree"
 }
+partition_info() {
+    local part=$1 parent efi
+    [[ -d /sys/firmware/efi/efivars && $part =~ ^/dev/[a-z0-9]+$ && -b $part ]] || return 1
+    [[ $(lsblk -dnro TYPE "$part") == part &&
+       $(lsblk -dnro PARTTYPE "$part") == 0fc63daf-8483-4772-8e79-3d69d8477de4 &&
+       $(blockdev --getsize64 "$part") -ge 25769803776 ]] || return 1
+    parent=/dev/$(lsblk -dnro PKNAME "$part")
+    eligible "$parent" || return 1
+    efi=$(lsblk -nrpo NAME,PARTTYPE "$parent" | awk '$2=="c12a7328-f81f-11d2-ba4b-00a0c93ec93b"{print $1}') || return 1
+    [[ -b $efi && $(blkid -s TYPE -o value "$efi") == vfat ]] || return 1
+    echo "$efi"
+}
+# Each row describes one aligned, contiguous gap. Never convert MBR or
+# shrink a filesystem. Legacy GRUB needs the MBR, so only allow a blank disk there.
+free_ranges() {
+    local disk=$1 table sector bytes layout used
+    eligible "$disk" || return 1
+    sector=$(blockdev --getss "$disk") || return 1
+    [[ $sector == 512 || $sector == 4096 ]] || return 1
+    table=$(lsblk -dnro PTTYPE "$disk") || return 1
+    if [[ $table == gpt ]]; then
+        [[ -d /sys/firmware/efi/efivars ]] || return 1
+        sfdisk --verify "$disk" >/dev/null 2>&1 || return 1
+        layout=$(sfdisk --json "$disk") || return 1
+        jq -er --argjson ss "$sector" '
+            .partitiontable | select(.label=="gpt" and .sectorsize==$ss)
+            | (.partitions // [] | sort_by(.start)) as $p
+            | ([.firstlba] + [$p[] | .start+.size]) as $starts
+            | ([$p[].start] + [.lastlba+1]) as $ends
+            | range(0; $starts|length) as $i
+            | [($starts[$i]*$ss/1048576|ceil), ($ends[$i]*$ss/1048576|floor)] | @tsv
+        ' <<< "$layout"
+    elif [[ -z $table ]]; then
+        used=$(wipefs -n --noheadings --output TYPE "$disk") || return 1
+        [[ -z $used && $(lsblk -nrpo NAME "$disk") == "$disk" ]] || return 1
+        bytes=$(blockdev --getsize64 "$disk") || return 1
+        printf '1\t%d\n' "$((bytes/1048576-1))"
+    else
+        return 1
+    fi
+}
+boot_mib() {
+    if [[ -d /sys/firmware/efi/efivars ]]; then echo 600; else echo 602; fi
+}
+# The UI returns the selected gap offset and desired root size, never sector commands.
+plan_gap() {
+    local spec=$1 ranges first end reserved
+    [[ $spec =~ ^(/dev/[a-z0-9]+)@([1-9][0-9]{0,11})@([1-9][0-9]{0,7})$ ]] || return 1
+    parent=${BASH_REMATCH[1]}
+    offset=${BASH_REMATCH[2]}
+    gib=${BASH_REMATCH[3]}
+    (( gib >= 24 )) || return 1
+    ranges=$(free_ranges "$parent") || return 1
+    reserved=$(boot_mib)
+    while read -r first end; do
+        if (( first == offset && offset + reserved + gib*1024 <= end )); then
+            return 0
+        fi
+    done <<< "$ranges"
+    return 1
+}
+create_gap() {
+    local unit start stop root_id esp_id part_info
+    local -a args=()
+    unit=$((1048576 / $(blockdev --getss "$parent")))
+    start=$((offset * unit))
+    if [[ ! -d /sys/firmware/efi/efivars ]]; then
+        args+=(-n "0:$start:$((start+2*unit-1))" -t 0:ef02)
+        start=$((start+2*unit))
+    fi
+    root_id=$(cat /proc/sys/kernel/random/uuid)
+    esp_id=$(cat /proc/sys/kernel/random/uuid)
+    stop=$((start+600*unit))
+    args+=(-n "0:$start:$((stop-1))" -t 0:ef00 -u "0:$esp_id" -c 0:Theta-EFI)
+    args+=(-n "0:$stop:$((stop+gib*1024*unit-1))" -t 0:8300 -u "0:$root_id" -c 0:Theta)
+    sgdisk --pretend "${args[@]}" "$parent"
+    [[ $(identify "$disk") == "$identity" ]]
+    sgdisk "${args[@]}" "$parent"
+    partprobe "$parent"
+    udevadm settle
+    part_info=$(lsblk -nrpo NAME,PARTUUID "$parent")
+    root=$(awk -v id="$root_id" 'tolower($2)==id{print $1}' <<< "$part_info")
+    esp=$(awk -v id="$esp_id" 'tolower($2)==id{print $1}' <<< "$part_info")
+    for dev in "$esp" "$root"; do
+        [[ -b $dev && $(lsblk -dnro PKNAME "$dev") == "${parent##*/}" &&
+           -z $(lsblk -dnro MOUNTPOINTS "$dev") ]]
+    done
+    [[ $(blockdev --getsize64 "$root") == $((gib*1073741824)) &&
+       $(blockdev --getsize64 "$esp") == 629145600 ]]
+    [[ $(cat "/sys/class/block/${root##*/}/start") == $((stop*2048/unit)) &&
+       $(cat "/sys/class/block/${esp##*/}/start") == $((start*2048/unit)) ]]
+    mkfs.vfat -F32 -n THETA_EFI "$esp"
+}
 identify() {
-    eligible "$1" || return 1
-    lsblk -bnrpo NAME,TYPE,SIZE,MAJ:MIN,SERIAL,WWN,UUID,PARTUUID "$1" | sha256sum | cut -d' ' -f1
+    local parent=$1
+    if [[ $1 == *@* ]]; then
+        local offset gib
+        plan_gap "$1" || return 1
+    elif ! eligible "$parent"; then
+        partition_info "$1" >/dev/null || return 1
+        parent=/dev/$(lsblk -dnro PKNAME "$1")
+    fi
+    { echo "$1";
+    if [[ $1 == *@* ]]; then
+        boot_mib
+        free_ranges "$parent" || return 1
+    fi
+    lsblk -bnrpo NAME,TYPE,SIZE,MAJ:MIN,SERIAL,WWN,UUID,PARTUUID,PARTTYPE,START "$parent"; } | sha256sum | cut -d' ' -f1
 }
 case ${1:-} in
     list)
         while read -r dev; do
             eligible "$dev" || continue
+            if ranges=$(free_ranges "$dev"); then
+                while read -r first end; do
+                    max=$(((end-first-$(boot_mib))/1024))
+                    (( max >= 24 )) || continue
+                    printf '%s\n' "$dev@$first" "$max" "Free space" "$(boot_mib)"
+                done <<< "$ranges"
+            fi
             model=$(lsblk -dn -o MODEL "$dev")
             serial=$(lsblk -dn -o SERIAL "$dev")
             printf '%s\n' "$dev" "$(lsblk -dn -o SIZE "$dev")" "${model:-Unknown}" "${serial:-Unknown}"
+            while read -r part; do
+                efi=$(partition_info "$part") || continue
+                printf '%s\n' "$part" "$(lsblk -dn -o SIZE "$part")" "Partition" "Reuse EFI $efi"
+            done < <(lsblk -nrpo NAME "$dev")
         done < <(lsblk -dnpo NAME)
         exit 0 ;;
     identify) identify "$2"; exit ;;
@@ -40,6 +156,7 @@ exec 9>/run/theta-install.lock
 flock -n 9
 progress(){ printf '%s\n# %s\n' "$1" "$2" >&3; }
 exec 3>&1 1>&2
+trap 'echo "Installation failed at backend line $LINENO (exit $?)" >&2' ERR
 progress 3 "Checking hardware and repositories"
 xbps-install -Sy
 ./hardware --report
@@ -80,18 +197,36 @@ umount "$check"
 rmdir "$check"
 trap cleanup EXIT
 [[ $(identify "$disk") == "$identity" ]]
-progress 9 "Partitioning $disk"
-sgdisk --zap-all "$disk"
-sgdisk -n 1:0:+2M -t 1:ef02 -n 2:0:+600M -t 2:ef00 -n 3:0:0 -t 3:8300 "$disk"
-partprobe "$disk"
-udevadm settle
-prefix=$disk
-if [[ $disk == *[0-9] ]]; then prefix+=p; fi
-esp=${prefix}2; root=${prefix}3
-for dev in "$esp" "$root"; do
-    [[ $(lsblk -dnro PKNAME "$dev") == "${disk##*/}" && -z $(lsblk -dnro MOUNTPOINTS "$dev") ]]
-done
-mkfs.vfat -F32 "$esp"
+if [[ $disk == *@* ]]; then
+    plan_gap "$disk"
+    progress 9 "Creating a $gib GiB partition on $parent"
+    create_gap
+    disk=$parent
+    if [[ -d /sys/firmware/efi/efivars ]]; then whole=false; else whole=true; fi
+elif eligible "$disk"; then
+    whole=true
+    progress 9 "Partitioning $disk"
+    sgdisk --zap-all "$disk"
+    sgdisk -n 1:0:+2M -t 1:ef02 -n 2:0:+600M -t 2:ef00 -n 3:0:0 -t 3:8300 "$disk"
+    partprobe "$disk"
+    udevadm settle
+    prefix=$disk
+    if [[ $disk == *[0-9] ]]; then prefix+=p; fi
+    esp=${prefix}2; root=${prefix}3
+    for dev in "$esp" "$root"; do
+        [[ $(lsblk -dnro PKNAME "$dev") == "${disk##*/}" && -z $(lsblk -dnro MOUNTPOINTS "$dev") ]]
+    done
+    mkfs.vfat -F32 "$esp"
+else
+    whole=false
+    root=$disk
+    esp=$(partition_info "$root")
+    mount -o ro,nosuid,nodev,noexec "$esp" "$target"
+    [[ ! -e $target/EFI/Theta ]]
+    umount "$target"
+    [[ $(identify "$root") == "$identity" ]]
+    progress 9 "Formatting $root only"
+fi
 mkfs.ext4 -F -L Theta "$root"
 mount "$root" "$target"
 mkdir -p "$target/boot/efi"
@@ -138,7 +273,9 @@ if (( ${#user_apps[@]} )); then
 fi
 progress 89 "Generating initramfs and configuring GRUB"
 chroot "$target" xbps-reconfigure -fa
-if [[ -d /sys/firmware/efi ]]; then
+if ! "$whole"; then
+    chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Theta
+elif [[ -d /sys/firmware/efi ]]; then
     chroot "$target" grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Theta --removable --no-nvram
 else
     chroot "$target" grub-install --target=i386-pc "$disk"

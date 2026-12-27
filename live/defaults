@@ -16,7 +16,7 @@ font-hinting='slight'
 monospace-font-name='DejaVu Sans Mono 11'
 
 [org/gnome/shell]
-enabled-extensions=['blur-my-shell@aunetx','motion@theta.local','dash-to-dock@micxgx.gmail.com']
+enabled-extensions=['blur-my-shell@aunetx','dash-to-dock@micxgx.gmail.com']
 disable-user-extensions=false
 favorite-apps=['google-chrome.desktop','org.gnome.Nautilus.desktop','theta-terminal.desktop','org.gnome.Settings.desktop']
 

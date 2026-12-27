@@ -1,63 +1,7 @@
 #!/bin/bash
-set -euo pipefail
+set -eu
 cd /usr/local/share/theta
+umask 077
 exec 8>"$XDG_RUNTIME_DIR/theta-install.lock"
 flock -n 8 || exit 0
-export LC_ALL=C.UTF-8
-title="Theta   /   Install"
-err(){ zenity --error --title="$title" --text="$1"; exit 1; }
-de=$(zenity --list --radiolist --title="$title" --width=590 --height=360 \
-    --text="Choose your desktop\n\nInternet required · Full disk installation · Nonfree drivers included.\nCancel to explore the live desktop." \
-    --column="" --column=Desktop --column=Experience \
-    TRUE GNOME "Wayland  ·  Nautilus  ·  Theta Motion" FALSE Plasma "KDE Plasma  ·  Dolphin  ·  Custom layouts" --print-column=2 --ok-label=Continue)
-[[ $de == GNOME || $de == Plasma ]] || exit 1
-apps=$(zenity --list --checklist --title="Theta · Software" --width=740 --height=580 \
-    --text="Choose optional software. You can select several versions or skip everything.\nItems marked First login need internet after reboot. Allow 50 GiB for the full selection." \
-    --column="" --column=ID --column=Software --column=Details --hide-column=2 --print-column=2 --separator=, \
-    TRUE chrome "Google Chrome" "Browser · Google" \
-    FALSE firefox Firefox "Browser · Void" FALSE brave Brave "Browser · Flathub · First login" \
-    FALSE happ "Happ VPN" "Includes privileged happd service · Bring your own subscription" \
-    FALSE discord Discord "Flathub · First login" FALSE ayugram AyuGram "Community Flatpak · First login" \
-    FALSE wine Wine "Windows compatibility" FALSE rust Rust "Compiler + Cargo" \
-    FALSE java21 "Java 21" "OpenJDK" FALSE java8 "Java 8" "OpenJDK" FALSE java17 "Java 17" "OpenJDK" \
-    FALSE java26 "Java 26" "Eclipse Temurin · java26 and javac26" \
-    FALSE clang Clang "C / C++" FALSE gcc GCC "C / C++" FALSE llvm LLVM "Compiler tools" \
-    FALSE python3 "Python 3" "Void system version + pip" FALSE python313 "Python 3.13" "Separate version via uv · First login" \
-    FALSE anaconda Anaconda "Full distribution · First login · License acceptance required" --ok-label=Continue)
-if [[ ,$apps, == *,anaconda,* ]]; then
-    zenity --question --title="Anaconda Distribution" --text="Batch installation accepts Anaconda's terms. Review https://www.anaconda.com/legal before continuing. Do you accept?" --ok-label=Accept || exit 1
-fi
-mapfile -t disks < <(sudo -n ./backend list)
-(( ${#disks[@]} )) || err "No available internal disk (24 GiB minimum). Mounted, removable and USB drives are excluded."
-disk=$(zenity --list --title="$title" --width=640 --height=340 --text="All partitions on the selected drive will be deleted." \
-    --column=Device --column=Size --column=Model --column=Serial "${disks[@]}" --print-column=1)
-[[ -n $disk ]] || exit 1
-identity=$(sudo -n ./backend identify "$disk")
-name=$(zenity --entry --title="$title" --text="Administrator username (lowercase letters, digits and underscores)" --entry-text=theta)
-[[ $name =~ ^[a-z][a-z0-9_]{0,30}$ ]] && ! getent passwd "$name" >/dev/null || err "Invalid or reserved account name."
-password=$(zenity --password --title="Theta · New password (minimum 8 characters)")
-again=$(zenity --password --title="Theta · Repeat password")
-[[ $password == "$again" && ${#password} -ge 8 ]] || err "Passwords must match and contain at least 8 characters."
-unset again
-curl -fsSI --max-time 15 https://repo-default.voidlinux.org/current/x86_64-repodata >/dev/null || err "Connect to the internet before installing."
-confirm=$(zenity --entry --title="Erase $disk?" --width=720 --no-markup --text="Install Theta · $de as $name on $disk
-$(lsblk -dn -o MODEL,SERIAL,SIZE "$disk")
-
-Optional software · ${apps:-None}
-$(./hardware --report)
-NetworkManager · PipeWire + WirePlumber · Automatic GPU selection
-
-Everything on this disk will be permanently erased.
-Type ERASE $disk to confirm." --ok-label="Erase and install")
-[[ $confirm == "ERASE $disk" ]] || exit 1
-log="$XDG_RUNTIME_DIR/theta-install.log"
-umask 077
-if ! printf '%s\n' "$password" | sudo -n ./backend install "$disk" "$identity" "$de" "$name" "$apps" 2>"$log" |
-    zenity --progress --title="$title" --width=510 --text="Preparing installation…" --auto-close --no-cancel; then
-    err "Installation failed. See $log before rebooting."
-fi
-unset password
-if grep -q "^OPTIONAL_FAILED " "$log"; then
-    zenity --warning --title=Theta --text="Theta installed. Some extras failed. Check $log before rebooting."
-fi
-zenity --info --title=Theta --text="Installation complete. Shut down and remove the live medium before starting Theta."
+exec ./theta-wizard

@@ -4,7 +4,9 @@ Theta boots into GNOME on Wayland and offers a choice of GNOME or KDE Plasma dur
 
 ![Theta wallpaper](../live/theta.svg)
 
-**Experimental full-disk installer.** Use a disposable VM with a new virtual disk of at least 24 GiB. Installation requires internet and erases the entire selected disk. The live session has passwordless sudo.
+**Experimental installer.** Try a blank virtual disk with 40 GiB first. Installation requires internet. Whole disk erases all partitions. Existing partition formats the selected Linux partition and adds EFI files. Free space creates new partitions without shrinking filesystems. Back up the entire drive. Live has passwordless sudo.
+
+[Download](https://github.com/warwakei/theta/releases) · [Handbook](https://thetalinux.fun/docs/en/) · [Руководство](https://thetalinux.fun/docs/ru/)
 
 ## Desktop
 
