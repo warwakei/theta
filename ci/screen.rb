@@ -68,17 +68,23 @@ sleep 2
 capture('dialog')
 point(@w/2,@h*555/1000)
 sleep 8
-capture('prompt')
-keys("ret")
-sleep 3
-capture('auth')
-type('thetatest')
+def dialog(name,pattern)
+  6.times do
+    capture(name)
+    text=`convert evidence/#{name}.png -gravity center -crop 36%x34%+0+0 +repage -resize 200% -colorspace Gray -threshold 52% -negate png:- | tesseract stdin stdout --psm 6 2>/dev/null`.split.join(' ')
+    puts text
+    return if text =~ pattern
+    sleep 3
+  end
+  abort "Missing #{pattern}"
+end
+dialog('prompt',/available|update now/i)
 keys('ret')
-sleep 10
-abort 'Update was not confirmed' unless capture('result') =~ /installed/i
+sleep 5
+dialog('result',/installed|sign out/i)
 keys('ret')
 sleep 2
 capture('again')
 point(@w/2,@h*555/1000)
 sleep 6
-abort 'No confirmation' unless capture('current') =~ /up to date/i
+dialog('current',/up to date/i)
