@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+mkdir evidence
+curl -fLSs --retry 3 https://github.com/warwakei/theta/releases/download/preview-31e78140/Theta-Live.zip -o base.zip
+unzip -p base.zip Theta-Live-GNOME-x86_64.iso >base.iso
+rm base.zip
+echo '31e781408415d535bb30ec84f06fcbca490a06b616c1c7512e5906457ed124dd  base.iso' | sha256sum -c
+xorriso -osirrox on -indev base.iso -extract /LiveOS/squashfs.img base.sq -extract /boot/vmlinuz kernel -extract /boot/initrd initrd -report_el_torito as_mkisofs
+unsquashfs -s base.sq
+unsquashfs -ll base.sq | head -15 || :
+sudo unsquashfs -no-progress base.sq
+rm base.sq
+ls -lh squashfs-root/LiveOS
+df -h /

@@ -1,0 +1,25 @@
+name: Theta image
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends acl squashfs-tools xorriso qemu-system-x86 qemu-utils seabios tesseract-ocr socat imagemagick
+          ls -l /dev/kvm
+          sudo setfacl -m u:$USER:rw /dev/kvm
+          df -h /
+      - run: bash ci/image
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: display
+          path: evidence/
+          retention-days: 2
