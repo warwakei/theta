@@ -23,3 +23,10 @@ jobs:
           name: display
           path: evidence/
           retention-days: 2
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso
+          path: Theta-Live.zip
+          compression-level: 0
+          retention-days: 1

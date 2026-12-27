@@ -20,7 +20,7 @@ assets=$root/usr/local/share/theta
 sudo ls -l "$assets"
 sudo cat "$root/etc/gdm/custom.conf" || true
 sudo ls "$root/usr/share/polkit-1/rules.d"
-sudo grep -E '1000:|1001:' "$root/etc/passwd"
+sudo cat "$root/usr/share/polkit-1/rules.d/50-default.rules"
 sudo ls "$root/etc/xdg/autostart" |grep theta
 sudo install -m755 live/setup live/theta-apply live/theta-update "$assets/"
 sudo install -m644 live/channel live/release.pem live/version "$assets/"
@@ -31,6 +31,9 @@ sudo test -u "$root/usr/bin/pkexec"
 sudo cmp "$root/usr/local/bin/theta-update" "$assets/theta-update"
 sudo cmp "$root/etc/theta/release.pem" "$assets/release.pem"
 sudo umount "$root"
+sudo cp --sparse=always "$img" test.img
+img=$PWD/test.img
+(
 sudo mksquashfs squashfs-root live.sq -comp zstd -Xcompression-level 9 -noappend -no-progress
 iso=Theta-Live-GNOME-x86_64.iso
 xorriso -indev base.iso -outdev "$iso" -map live.sq /LiveOS/squashfs.img -boot_image any replay -commit
@@ -38,25 +41,30 @@ xorriso -indev "$iso" -report_el_torito plain -report_system_area plain
 sha256sum "$iso" | tee evidence/SHA256SUMS.txt
 zip -1 Theta-Live.zip "$iso"
 stat -c %s Theta-Live.zip
+stat -c %s "$iso" > evidence/size
+sha256sum Theta-Live.zip > evidence/zip.sha256
+) &
+build=$!
 qemu() {
     rm -f qmp
     qemu-system-x86_64 -accel kvm -cpu host -smp 3 -m 5G -display none -vga virtio -device qemu-xhci -device usb-tablet -nic user,model=virtio-net-pci -qmp unix:qmp,server=on,wait=off -serial file:evidence/$1.log -daemonize -pidfile vm.pid "${@:2}"
     sleep 2
 }
-qemu live -cdrom "$iso" -boot d
-ruby ci/screen.rb live
-kill "$(cat vm.pid)"
-sleep 3
 # Exercise the installer setup on a disposable disk, never on the published image.
 sudo mount -o loop "$img" "$root"
 sudo rm "$root/usr/local/bin/theta-install" "$root/etc/xdg/autostart/theta-install.desktop"
-sudo bash "$assets/setup" "$root" GNOME
+sudo bash -x "$assets/setup" "$root" GNOME
 sudo cmp live/version "$root/etc/theta/version"
 sudo cmp live/theta-apply "$root/usr/libexec/theta-apply"
 sudo cmp live/channel "$root/etc/theta/channel"
 # Simulate a previous release so the signed production update is offered.
 echo 0.0.0 | sudo tee "$root/etc/theta/version"
-user=$(sudo awk -F: '$3==1000{print $1}' "$root/etc/passwd")
+user=tester
+sudo chroot "$root" useradd -m -G wheel,audio,video -s /bin/bash "$user"
+sudo sed -i '/[^a-z]daemon/ a AutomaticLoginEnable=True\nAutomaticLogin=tester' "$root/etc/gdm/custom.conf"
+sudo ln -sfn /etc/sv/gdm "$root/etc/runit/runsvdir/default/gdm"
+sudo ln -sfn /etc/sv/dbus "$root/etc/runit/runsvdir/default/dbus"
+sudo ln -sfn /etc/sv/polkitd "$root/etc/runit/runsvdir/default/polkitd"
 [[ -n $user ]]
 echo "$user:thetatest" | sudo chroot "$root" chpasswd
 sudo chroot "$root" usermod -aG wheel "$user"
@@ -65,4 +73,14 @@ echo '/dev/vda / ext4 defaults 0 1'|sudo tee "$root/etc/fstab"
 sudo umount "$root"
 sudo chown "$USER" "$img"
 qemu desktop -drive "file=$img,if=virtio,format=raw" -kernel kernel -initrd initrd -append 'root=/dev/vda rw init=/sbin/init console=ttyS0 console=tty0'
-ruby ci/screen.rb desktop
+result=0
+ruby ci/screen.rb desktop || result=$?
+kill "$(cat vm.pid)"
+sleep 2
+wait "$build"
+iso=Theta-Live-GNOME-x86_64.iso
+qemu live -cdrom "$iso" -boot d
+ruby ci/screen.rb live
+kill "$(cat vm.pid)"
+sleep 3
+exit "$result"
